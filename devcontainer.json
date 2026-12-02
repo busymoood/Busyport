@@ -1,6 +1,6 @@
 {
   "name": "devbox",
-  "image": "ghcr.io/busymoood/dotfiles-docker:latest",
+  "image": "ghcr.io/busymoood/docker-ide:latest",
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "workspaceFolder": "/workspace",
   "containerEnv": {
