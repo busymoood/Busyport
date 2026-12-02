@@ -20,16 +20,19 @@ ENV DEVBOX_CONTAINER=1
 USER root
 
 # --- "dev" user --------------------------------------------------------------
-# The base image provides a `vscode` account (UID 1000). Rename it to `dev`
-# (environment name, independent of any editor): home /home/dev, dev group,
-# renamed sudoers entry, updated devcontainer metadata so `remoteUser`
-# defaults to `dev`.
+# The base image ships a default non-root account (UID 1000, home
+# /home/<account>). Rename it to `dev` (environment name, independent of any
+# editor): home /home/dev, dev group, renamed sudoers entry, updated
+# devcontainer metadata so `remoteUser` defaults to `dev`.
 RUN set -eux; \
-    usermod -l dev -d /home/dev -m vscode; \
-    groupmod -n dev vscode; \
-    if [ -f /etc/sudoers.d/vscode ]; then \
-      mv /etc/sudoers.d/vscode /etc/sudoers.d/dev; \
-      sed -i 's/^vscode/dev/' /etc/sudoers.d/dev; \
+    old_user="$(getent passwd 1000 | cut -d: -f1)"; \
+    test -n "$old_user"; \
+    old_group="$(id -gn "$old_user")"; \
+    usermod -l dev -d /home/dev -m "$old_user"; \
+    groupmod -n dev "$old_group"; \
+    if [ -f "/etc/sudoers.d/${old_user}" ]; then \
+      mv "/etc/sudoers.d/${old_user}" /etc/sudoers.d/dev; \
+      sed -i "s/^${old_user}/dev/" /etc/sudoers.d/dev; \
     fi; \
     chown -R dev:dev /home/dev
 LABEL devcontainer.metadata='[{"remoteUser":"dev"}]'
