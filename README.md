@@ -3,8 +3,6 @@
 <img src="assets/img/logo.png" width="250" alt="logo">
 
 <br/>
-<br/>
-<br/>
 
 # my personal IDE
 
