@@ -12,9 +12,9 @@
 
 A docker image that I can deploy everywhere and contains everything and need and nothing I don't.
 
-An all-in-one Docker image (**NeoVim + LazyVim**, **tmux**, **zsh**, **LazyGit**, **ripgrep**, **fd**, **fzf**, **OpenCode**, **Docker CLI + compose/buildx**…), built for **amd64 + arm64** and published automatically to **GHCR** by CI.
+An all-in-one Docker image (**NeoVim + LazyVim**, **tmux**, **zsh**, **LazyGit**, **OpenCode**, **Docker CLI + compose/buildx**…), built for **amd64 + arm64** and published automatically to **GHCR** by CI.
 
-Personal configs (**zsh**, **tmux**, **NeoVim/LazyVim**, **lazygit**) are **baked into the image**: no network clone at startup, even without an SSH agent. They are versioned here in `zshrc/`, `neovim/` and `lazygit/`, copied into `/opt/devbox-config` and linked into `$HOME`. No private key is ever stored in the image; Docker registry credentials live in a dedicated volume.
+Personal configs (**zsh**, **tmux**, **NeoVim/LazyVim**, **lazygit**) are **baked into the image**: no network clone at startup, even without an SSH agent.
 
 ## Quickstart
 
@@ -135,8 +135,6 @@ docker exec -it devbox zsh -lc 'nvim --version | head -1'
 docker rm -f devbox-old
 ```
 
-Or simply `docker rm -f devbox` before re-running. Note that `$SSH_AUTH_SOCK` is tied to the `ssh -A` session: re-run the container from a fresh forwarded session (or relay the agent through a stable host socket with `socat`) if `git push` stops authenticating.
-
 ## Updating the image
 
 Binaries **and** configs come from the image. The devcontainers CLI reuses the local image if the tag exists, even if outdated: you must **force a pull** then **recreate** the container. The state volumes (`devbox-home` / `devbox-local` and `devbox-docker`) are preserved.
@@ -148,9 +146,3 @@ devcontainer up --workspace-folder . --remove-existing-container
 ```
 
 Then enter the recreated container: `docker exec -it <container-name> zsh`.
-
-On a `docker run` host (VPS / Raspberry Pi), the equivalent is `docker pull` + `docker rm -f devbox` + the same `docker run` command — see [Update on a `docker run` host](#4-update-on-a-docker-run-host). In both cases the state volumes are preserved; only the image layers change.
-
-To change a config: edit `zshrc/`, `neovim/` or `lazygit/` in this repository and push to `main` — CI rebuilds and republishes the image. On each machine, pull the image then **Rebuild Container**. LazyVim plugins, on the other hand, are installed at runtime into the `devbox-home` volume and stay up to date independently.
-
-`lazygit/config.yml` sets `os.editPreset: nvim-remote`: `e` opens files in nvim (in the same terminal, or in the parent Neovim instance when `$NVIM` is set). Commit messages use git's `core.editor = nvim`, configured by `onstart`.
