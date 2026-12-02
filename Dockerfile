@@ -216,7 +216,7 @@ RUN set -eux; \
 WORKDIR /home/dev
 
 # The bootstrap (onstart) runs automatically before the shell:
-#   docker run -it ghcr.io/busymoood/dotfiles-docker:latest
+#   docker run -it ghcr.io/busymoood/docker-ide:latest
 # Without a TTY (e.g. postStartCommand), use: onstart --no-shell
 ENTRYPOINT ["/usr/local/bin/onstart"]
 CMD ["zsh", "-l"]

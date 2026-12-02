@@ -26,7 +26,7 @@ At the root of the project repository:
 // .devcontainer/devcontainer.json
 {
   "name": "devbox",
-  "image": "ghcr.io/busymoood/dotfiles-docker:main", // or :latest — see "Updating the image"
+  "image": "ghcr.io/busymoood/docker-ide:main", // or :latest — see "Updating the image"
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "workspaceFolder": "/workspace",
   "containerEnv": {
@@ -82,7 +82,7 @@ newgrp docker        # quick: new shell with the docker group active
 ### 2. Pull the image
 
 ```bash
-docker pull ghcr.io/busymoood/dotfiles-docker:main
+docker pull ghcr.io/busymoood/docker-ide:main
 ```
 
 ### 3. Run the container with your projects mounted
@@ -100,7 +100,7 @@ docker run -d --name devbox \
   -v <your-projects-home>:/host-home \
   -v "$SSH_AUTH_SOCK:/ssh-agent" \
   -e SSH_AUTH_SOCK=/ssh-agent \
-  ghcr.io/busymoood/dotfiles-docker:main \
+  ghcr.io/busymoood/docker-ide:main \
   sleep infinity
 
 docker exec -it devbox zsh
@@ -128,7 +128,7 @@ docker exec -it devbox zsh -lc 'ln -sfn /host-home /workspace/vps-home'
 A mount cannot be added to an existing container: remove and recreate it. The volume and bind mounts are preserved.
 
 ```bash
-docker pull ghcr.io/busymoood/dotfiles-docker:main
+docker pull ghcr.io/busymoood/docker-ide:main
 docker stop devbox && docker rename devbox devbox-old   # keep a fallback
 # re-run the exact same `docker run` command from step 3
 docker exec -it devbox zsh -lc 'nvim --version | head -1'
@@ -143,7 +143,7 @@ Binaries **and** configs come from the image. The devcontainers CLI reuses the l
 
 ```bash
 # :latest tag — explicit re-pull, otherwise the stale local image is reused
-docker pull ghcr.io/busymoood/dotfiles-docker:main
+docker pull ghcr.io/busymoood/docker-ide:main
 devcontainer up --workspace-folder . --remove-existing-container
 ```
 
