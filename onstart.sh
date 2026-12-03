@@ -35,7 +35,7 @@ warn() { printf '\033[1;33m[devbox][warning]\033[0m %s\n' "$*" >&2; }
 # 1. State volume: ~/.local is a named volume created by Docker as root:root
 #    (the path does not exist in the image), so `dev` cannot write to it and
 #    LazyVim/Mason/opencode fail. Only chown when needed: no pointless recursive
-#    walk of an already-correct volume (Playwright browsers…).
+#    walk of an already-correct volume (LazyVim plugins, Mason tools…).
 # ----------------------------------------------------------------------------
 LOCAL_DIR="${HOME}/.local"
 mkdir -p "$LOCAL_DIR"
