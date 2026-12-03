@@ -1,6 +1,8 @@
 # Files not needed for the image build
 README.md
+assets/
 .opencode/
+.devcontainer/
 LICENSE
 .github/
 bin/
@@ -8,6 +10,5 @@ bin/
 .gitignore
 
 **/.git
-zshrc/README.md
 neovim/README.md
 neovim/doc/
