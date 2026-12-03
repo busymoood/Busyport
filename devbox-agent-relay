@@ -128,10 +128,13 @@ doctor() {
     echo "  → unlock Bitwarden (or the agent) on the host, then: devbox-agent-relay start"
     echo "  → host (Docker Desktop): lsof -iTCP:4242 -sTCP:LISTEN"
   fi
-  echo "== configs"
-  printf '  %-10s %s\n' "nvim" "$(git -C "$HOME/.config/nvim" log --oneline -1 2>/dev/null || echo ABSENT)"
-  printf '  %-10s %s\n' "dotfiles" "$([[ -d "$HOME/dotfiles" ]] && echo present || echo ABSENT)"
-  printf '  %-10s %s\n' "supermaven" "$(readlink "$HOME/.supermaven" 2>/dev/null || echo ABSENT)"
+  echo "== baked configs"
+  printf '  %-10s %s\n' "zshrc"   "$(readlink -f "$HOME/.zshrc" 2>/dev/null || echo ABSENT)"
+  printf '  %-10s %s\n' "tmux"    "$(readlink -f "$HOME/.tmux.conf" 2>/dev/null || echo ABSENT)"
+  printf '  %-10s %s\n' "nvim"    "$(readlink -f "$HOME/.config/nvim" 2>/dev/null || echo ABSENT)"
+  printf '  %-10s %s\n' "lazygit" "$(readlink -f "$HOME/.config/lazygit/config.yml" 2>/dev/null || echo ABSENT)"
+  printf '  %-10s %s\n' "image"   "${DEVBOX_CONTAINER:-0}"
+  printf '  %-10s %s\n' "supermaven" "$(readlink -f "$HOME/.supermaven" 2>/dev/null || echo ABSENT)"
 }
 
 stop() {
