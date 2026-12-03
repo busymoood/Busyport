@@ -37,14 +37,14 @@ downloaded at container startup.
 | `lazygit/config.yml` | Global lazygit config (nvim as editor) |
 | `onstart.sh` | Image entrypoint / bootstrap, also usable as `onstart --no-shell` |
 | `devbox-agent-relay` | Recreates the host SSH agent socket from a TCP relay |
-| `devcontainer.json` | Sample devcontainer definition used in this repository |
+| `.devcontainer/devcontainer.json` | Sample devcontainer definition used in this repository |
 | `.github/workflows/ci.yml` | Buildx + publish to GHCR (amd64 + arm64) on push to `main` only (tags `main` + `latest`); other branches are published only via manual `workflow_dispatch` (tag = branch name) |
 | `.opencode/AGENTS.md` | Project instructions (loaded explicitly via `.opencode/opencode.jsonc`) |
 | `.opencode/devbox-install-agents.md` | Runbook to copy into other repositories' `.opencode/` for agent-driven devcontainer setup |
 
 The `devbox-docker` volume (registry credentials) and the `/var/run/docker.sock`
-bind mount are declared in `devcontainer.json` and in the `docker run` snippets
-of `README.md`.
+bind mount are declared in `.devcontainer/devcontainer.json` and in the
+`docker run` snippets of `README.md`.
 
 ## 3. How configs are installed
 
@@ -116,7 +116,7 @@ VPS / Raspberry Pi (same multi-arch tag):
 
 ```bash
 docker run -d --name devbox \
-  -v devbox-local:/home/dev/.local \
+  -v devbox-home:/home/dev/.local \
   -v devbox-docker:/home/dev/.docker \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/devbox/workspaces:/workspace \

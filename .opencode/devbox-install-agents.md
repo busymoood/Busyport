@@ -84,7 +84,7 @@ Create the file **exactly** as follows (everything is relative to the project re
 Points to watch for the agent:
 
 - **Workspace bind**: code lives in the container at `/workspace` (mounted from the repo). Do not propose another path.
-- **`devbox-home` volume**: tool state (nvim plugins, Mason, opencode auth, Supermaven key, Playwright browsers) persisting between sessions. Keep the literal name so state is shared with `devbox.sh` sessions. In `docker-compose.yml`, force `volumes: { devbox-home: { name: devbox-home } }` otherwise Compose prefixes it with the project name and creates a second volume.
+- **`devbox-home` volume**: tool state (nvim plugins, Mason, opencode auth, Supermaven key) persisting between sessions. Keep the literal name so state is shared by every devbox container (devcontainer and `docker run` flows). In `docker-compose.yml`, force `volumes: { devbox-home: { name: devbox-home } }` otherwise Compose prefixes it with the project name and creates a second volume.
 - **NeoVim config**: already in the image (`/opt/devbox-config/nvim` → `~/.config/nvim`). Do not hand-write config inside the container: edit `neovim/` in the image repository and rebuild the image. Plugins, on the other hand, are installed on first launch into the `devbox-home` volume.
 - **SSH agent**: `devbox-agent-relay start` (image helper) handles both direct mounts **and** TCP relays, logs to `~/.cache/devbox-agent-relay.log` and arms a retry (30 s × 10 min) if Bitwarden is locked. `devbox-agent-relay doctor` gives the full state.
 - **Project overhead**: anything the project adds (Node, Python, Chromium…) must live in an idempotent script called by `postCreateCommand` (provisioning) and `postStartCommand` (relay + `onstart`), **not** duplicated between `devcontainer.json` and `docker-compose.yml`.
@@ -173,10 +173,10 @@ No private key ever leaves **Bitwarden on your main machine**. What travels is o
 
 | Host | Mode | Setup |
 |---|---|---|
-| **Native Linux** — VPS, Raspberry Pi, WSL2 with native Docker | direct socket mount | `-v "$SSH_AUTH_SOCK:/ssh-agent" -e SSH_AUTH_SOCK=/ssh-agent` (automatic with `bin/devbox.sh`) |
+| **Native Linux** — VPS, Raspberry Pi, WSL2 with native Docker | direct socket mount | `-v "$SSH_AUTH_SOCK:/ssh-agent" -e SSH_AUTH_SOCK=/ssh-agent` (direct mount, no helper needed) |
 | **Docker Desktop** — macOS, Windows/WSL2 with Docker Desktop integration | **TCP relay** (a non-Docker Unix socket cannot be mounted) | host: `socat TCP-LISTEN:4242,bind=0.0.0.0,reuseaddr,fork UNIX-CONNECT:$HOME/.bitwarden-ssh-agent.sock` (launchd service) · container: `-e SSH_AUTH_SOCK=/tmp/ssh-agent.sock -e DEVBOX_SSH_RELAY=1` |
 
-`bin/devbox.sh` decides on its own: it queries `docker info` (Docker Desktop?) and switches to relay mode if needed.
+`devbox-agent-relay start` covers both modes: if the socket is already present (direct mount) it only checks it, otherwise it creates the TCP relay.
 
 **`devbox-agent-relay` helper** (baked into the image):
 
