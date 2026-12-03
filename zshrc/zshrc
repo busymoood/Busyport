@@ -43,8 +43,15 @@ export EDITOR=nvim
 export VISUAL="$EDITOR"
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
 
-# Only offer to edit ~/.zshrc when it is actually writable.
-if [[ -w "$HOME/.zshrc" ]]; then
+# In the image, ~/.zshrc is a symlink into the image config layer: editing it
+# would be lost at the next container recreation.
+if [[ -n "${DEVBOX_CONTAINER:-}" ]]; then
+  zshconfig() {
+    print -u2 "Configs are baked into the image (/opt/devbox-config)."
+    print -u2 "Edit zshrc/zshrc in the dotfiles-docker repo, commit, then rebuild/pull."
+    nvim -R /opt/devbox-config/zshrc
+  }
+elif [[ -w "$HOME/.zshrc" ]]; then
   alias zshconfig="nvim ~/.zshrc"
 fi
 if [[ -n "${DEVBOX_CONTAINER:-}" ]]; then
