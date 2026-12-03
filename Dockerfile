@@ -38,6 +38,10 @@ RUN set -eux; \
 LABEL devcontainer.metadata='[{"remoteUser":"dev"}]'
 
 # --- Base system tools -------------------------------------------------------
+# clangd + clang-format are required by the NeoVim config:
+#   - neovim/lua/plugins/clangd.lua uses /usr/bin/clangd (mason = false,
+#     because Mason cannot install clangd on aarch64);
+#   - neovim/lua/plugins/conform.lua formats C/C++ with clang-format.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     git \
@@ -47,6 +51,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fd-find \
     fzf \
     build-essential \
+    clangd \
+    clang-format \
     unzip \
     openssh-client \
     socat \
@@ -54,7 +60,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     jq \
   && rm -rf /var/lib/apt/lists/* \
-  && ln -sf /usr/bin/fdfind /usr/local/bin/fd
+  && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
+  && clangd --version | head -1 \
+  && clang-format --version
 
 # --- Docker CLI (Docker-outside-of-Docker) -----------------------------------
 # CLI + compose/buildx plugins only: no dockerd runs in the container. The CLI
