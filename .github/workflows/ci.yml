@@ -7,7 +7,10 @@ on:
 
 env:
   REGISTRY: ghcr.io
-  IMAGE: ghcr.io/${{ github.repository }}
+  # Historical image name: the public GHCR package is `docker-ide`.
+  # The repository was renamed `dotfiles-docker`, so `github.repository`
+  # no longer points to the expected package: keep the explicit name.
+  IMAGE: ghcr.io/busymoood/docker-ide
 
 jobs:
   build-and-push:
