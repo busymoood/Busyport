@@ -8,7 +8,7 @@
 
 </div>
 
-A docker image that I can deploy everywhere and contains everything and need and nothing I don't.
+A docker image I can deploy everywhere, containing everything I need — and nothing I don't.
 
 An all-in-one Docker image (**NeoVim + LazyVim**, **tmux**, **zsh**, **LazyGit**, **OpenCode**, **Docker CLI + compose/buildx**…), built for **amd64 + arm64** and published automatically to **GHCR** by CI.
 
@@ -91,7 +91,7 @@ From your laptop, connect **with agent forwarding** so no private key is ever co
 mkdir -p /opt/devbox/workspaces
 
 docker run -d --name devbox \
-  -v devbox-local:/home/dev/.local \
+  -v devbox-home:/home/dev/.local \
   -v devbox-docker:/home/dev/.docker \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/devbox/workspaces:/workspace \
@@ -109,7 +109,7 @@ docker exec -it devbox zsh
 | --- | --- | --- |
 | `/workspace` | `/opt/devbox/workspaces` | your projects (read/write) |
 | `/host-home` | `<your-projects-home>` | host files |
-| `/home/dev/.local` | `devbox-local` volume | LazyVim/Mason state, kept across recreations |
+| `/home/dev/.local` | `devbox-home` volume | LazyVim/Mason state, kept across recreations |
 | `/home/dev/.docker` | `devbox-docker` volume | `docker login` credentials, kept across recreations |
 | `/var/run/docker.sock` | host Docker socket | Docker CLI controls the host daemon |
 | `/ssh-agent` | `$SSH_AUTH_SOCK` via `ssh -A` | `git push` uses your local agent |
@@ -135,7 +135,7 @@ docker rm -f devbox-old
 
 ## Updating the image
 
-Binaries **and** configs come from the image. The devcontainers CLI reuses the local image if the tag exists, even if outdated: you must **force a pull** then **recreate** the container. The state volumes (`devbox-home` / `devbox-local` and `devbox-docker`) are preserved.
+Binaries **and** configs come from the image. The devcontainers CLI reuses the local image if the tag exists, even if outdated: you must **force a pull** then **recreate** the container. The state volumes (`devbox-home` and `devbox-docker`) are preserved.
 
 ```bash
 # :latest tag — explicit re-pull, otherwise the stale local image is reused
