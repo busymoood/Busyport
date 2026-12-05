@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # devbox-agent-relay — makes the host SSH agent available inside the container.
 #
-# Three cases:
-#   • Native Docker (VPS, Raspberry Pi, native WSL2): the host Unix socket is
-#     mounted as-is (SSH_AUTH_SOCK=/ssh-agent) → nothing to do; `start` only checks.
+# Cases:
+#   • Native Docker, `docker run` (VPS, Raspberry Pi, native WSL2): the host Unix
+#     socket is mounted as-is (SSH_AUTH_SOCK=/ssh-agent) → nothing to do;
+#     `start` only checks.
+#   • Native Docker, devcontainer: the image's `devcontainer.metadata` label sets
+#     SSH_AUTH_SOCK=/tmp/ssh-agent.sock while the project mounts the agent at
+#     /ssh-agent → a symlink is created (no TCP relay).
 #   • Docker Desktop (macOS, Windows/WSL2 with integration): a non-Docker Unix
 #     socket cannot be mounted → the host exposes the agent over TCP via socat
 #     (launchd `com.busymoood.socat-ssh-agent` on 4242) and this program
@@ -44,6 +48,22 @@ start() {
   if [[ -S "$SOCK" ]] && agent_ok; then
     log "SSH agent already available (${SOCK}) — direct mount, nothing to do"
     return 0
+  fi
+
+  # Host socket mounted at /ssh-agent while SSH_AUTH_SOCK points at the relay
+  # path: the image label always sets /tmp/ssh-agent.sock (Docker Desktop),
+  # native Linux projects mount the agent at /ssh-agent. Expose the mounted
+  # agent under $SOCK (symlink) instead of failing over to the TCP relay.
+  if [[ "$SOCK" != "/ssh-agent" ]] && [[ -S /ssh-agent ]] \
+     && { [[ ! -e "$SOCK" ]] || [[ "$(readlink "$SOCK" 2>/dev/null)" == "/ssh-agent" ]]; }; then
+    if SSH_AUTH_SOCK=/ssh-agent agent_ok; then
+      ln -sfn /ssh-agent "$SOCK"
+      log "SSH agent mounted at /ssh-agent — linked to ${SOCK}"
+      return 0
+    fi
+    warn "socket /ssh-agent is mounted from the host but the agent does not respond."
+    warn "Unlock the agent (Bitwarden / ssh-agent) on the host, then retry."
+    return 1
   fi
 
   # Socket provided by a mount (native Linux): it cannot be replaced. The
@@ -117,6 +137,7 @@ doctor() {
   pid="$(relay_pid)"
   echo "== SSH agent"
   printf '  %-10s %s\n' "socket" "${SOCK} $([[ -S "$SOCK" ]] && echo '(present)' || echo '(ABSENT)')"
+  printf '  %-10s %s\n' "/ssh-agent" "$([[ -S /ssh-agent ]] && echo '(mounted)' || echo '(ABSENT)')"
   printf '  %-10s %s\n' "target" "${TARGET}"
   printf '  %-10s %s\n' "socat" "${pid:-ABSENT}"
   printf '  %-10s %s\n' "log" "${SOCAT_LOG}"

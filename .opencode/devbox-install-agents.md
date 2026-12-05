@@ -19,14 +19,14 @@ by declaring it in `.opencode/opencode.jsonc`:
 }
 ```
 
-> Image source of truth: [`busymoood/dotfiles-docker`](https://github.com/busymoood/dotfiles-docker) repository (full README: SSH chains, Raspberry, VPS, WSL2).
+> Image source of truth: [`busymoood/dotfiles-docker`](https://github.com/busymoood/dotfiles-docker) repository, published as `ghcr.io/busymoood/docker-ide` (full README: SSH chains, Raspberry, VPS, WSL2).
 
 ---
 
 ## Objective
 
 Set up, in the current repository, a **dev container** based on the multi-arch
-`ghcr.io/busymoood/dotfiles-docker` image: Ubuntu 24.04 · NeoVim + LazyVim · tmux · zsh ·
+`ghcr.io/busymoood/docker-ide` image: Ubuntu 24.04 · NeoVim + LazyVim · tmux · zsh ·
 LazyGit · ripgrep · fd · fzf · OpenCode · jq · build-essential · openssh-client.
 
 Personal configs (zsh, tmux, NeoVim/LazyVim) are **baked into the image**
@@ -56,46 +56,81 @@ no longer exist.
 
 ## 2. Create `.devcontainer/devcontainer.json`
 
-Create the file **exactly** as follows (everything is relative to the project repo):
+The image is **self-describing**: its `devcontainer.metadata` label already
+declares `remoteUser`, the two state volumes, the host Docker socket,
+`SSH_AUTH_SOCK` and the bootstrap (`postStartCommand`). The project file is
+therefore one line — do **not** copy the old long snippet from memory or from an
+older README:
 
 ```jsonc
 // .devcontainer/devcontainer.json
+{ "image": "ghcr.io/busymoood/docker-ide:main" }
+```
+
+Only add what a label cannot express, and only when the user needs it:
+
+```jsonc
 {
-  "name": "devbox",
-  "image": "ghcr.io/busymoood/dotfiles-docker:main",
+  "image": "ghcr.io/busymoood/docker-ide:main",
+  // 1. Code at /workspace instead of the default /workspaces/<repo>
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "workspaceFolder": "/workspace",
-  "containerEnv": {
-    // Docker Desktop: the local socket is recreated by devbox-agent-relay.
-    // Native Docker: set "SSH_AUTH_SOCK": "/ssh-agent" + the commented mount.
-    "SSH_AUTH_SOCK": "${localEnv:DEVBOX_SSH_AUTH_SOCK:/tmp/ssh-agent.sock}"
-  },
-  "mounts": [
-    // Native Docker only (Linux, WSL2 without Docker Desktop):
-    // "source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind",
-    "source=devbox-home,target=/home/dev/.local,type=volume"
-  ],
-  // 1) SSH agent (direct mount or TCP relay, + retry if locked)
-  // 2) onstart local checks (no clone)
-  "postStartCommand": "devbox-agent-relay start; onstart --no-shell"
+  // 2. Native Docker only (Linux, WSL2 without Docker Desktop): forward the host
+  // agent; devbox-agent-relay links it to the label's SSH_AUTH_SOCK socket.
+  "mounts": ["source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind"]
 }
 ```
 
-Points to watch for the agent:
+Verify the declaration instead of guessing:
+`docker image inspect ghcr.io/busymoood/docker-ide:main --format '{{index .Config.Labels "devcontainer.metadata"}}' | jq`
 
-- **Workspace bind**: code lives in the container at `/workspace` (mounted from the repo). Do not propose another path.
-- **`devbox-home` volume**: tool state (nvim plugins, Mason, opencode auth, Supermaven key) persisting between sessions. Keep the literal name so state is shared by every devbox container (devcontainer and `docker run` flows). In `docker-compose.yml`, force `volumes: { devbox-home: { name: devbox-home } }` otherwise Compose prefixes it with the project name and creates a second volume.
-- **NeoVim config**: already in the image (`/opt/devbox-config/nvim` → `~/.config/nvim`). Do not hand-write config inside the container: edit `neovim/` in the image repository and rebuild the image. Plugins, on the other hand, are installed on first launch into the `devbox-home` volume.
-- **SSH agent**: `devbox-agent-relay start` (image helper) handles both direct mounts **and** TCP relays, logs to `~/.cache/devbox-agent-relay.log` and arms a retry (30 s × 10 min) if Bitwarden is locked. `devbox-agent-relay doctor` gives the full state.
-- **Project overhead**: anything the project adds (Node, Python, Chromium…) must live in an idempotent script called by `postCreateCommand` (provisioning) and `postStartCommand` (relay + `onstart`), **not** duplicated between `devcontainer.json` and `docker-compose.yml`.
-- **Tag naming**: CI runs automatically only on `main` (tags `main` + `latest`). Other branches are published only when the workflow is **manually dispatched** (`gh workflow run ci.yml --ref dev/jfi`), with the branch name as tag (`/` → `-`, e.g. `dev/jfi` → `dev-jfi`). There are no version or SHA tags. To pin an exact build, use the digest (`@sha256:...`) — **never write a tag that does not exist**.
-- **`devcontainer up` on an existing container does not replay `postStartCommand`**: for a full cycle, use `--remove-existing-container` (volume preserved) or run `devbox-agent-relay start; onstart --no-shell` manually.
-- If `SSH_AUTH_SOCK` does not exist on the host **and** Docker is native, the `mounts` entry will fail: remove it, warn the user, and let `devbox-agent-relay` report the missing agent.
+Points to watch:
 
-> **`:latest` trap**: the CLI reuses the image if the tag exists locally, even if outdated
-> (symptom: stale configs or missing binaries). Run
-> `docker pull ghcr.io/busymoood/dotfiles-docker:latest` (or `:main`) before `up`,
-> or pin the exact digest.
+- **The Docker socket bind is mandatory.** It comes from the label, and Docker
+  refuses a bind whose source does not exist: on a host without
+  `/var/run/docker.sock` (Podman rootless, custom `DOCKER_HOST`) container
+  creation fails, with no way to opt out. Tell the user; there is no workaround
+  other than another image.
+- **Workspace bind**: only add `workspaceMount`/`workspaceFolder` if the project
+  expects `/workspace`. Otherwise the workspace is `/workspaces/<repo>`.
+- **Volumes**: `devbox-home` (tool state: nvim plugins, Mason, opencode auth,
+  Supermaven key) and `devbox-docker` (`docker login`) come from the label with
+  fixed names, so state is shared by every container from the image (devcontainer
+  and `docker run` alike). In `docker-compose.yml`, force
+  `volumes: { devbox-home: { name: devbox-home } }` otherwise Compose prefixes
+  the name and creates a second volume. Do not run two containers on the same
+  volume simultaneously (LazyVim/Mason locks).
+- **NeoVim config**: already in the image (`/opt/devbox-config/nvim` →
+  `~/.config/nvim`). Do not hand-write config inside the container: edit
+  `neovim/` in the image repository and rebuild the image. Plugins, on the other
+  hand, are installed on first launch into the `devbox-home` volume.
+- **SSH agent**: the label's `postStartCommand` runs `devbox-agent-relay start`,
+  which handles a direct mount (`/ssh-agent`), the TCP relay (Docker Desktop)
+  and a locked agent (retry). Logs: `~/.cache/devbox-agent-relay.log`;
+  `devbox-agent-relay doctor` gives the full state.
+- **Project overhead**: anything the project adds (Node, Python, Chromium…) must
+  live in an idempotent script called by `postCreateCommand`, **not** duplicated
+  between `devcontainer.json` and `docker-compose.yml`. Adding a
+  `postStartCommand` is safe: lifecycle hooks are collected, the image one still
+  runs.
+- **Tag naming**: CI runs automatically only on `main` (tags `main` + `latest`).
+  Other branches are published only when the workflow is **manually dispatched**
+  (`gh workflow run ci.yml --ref dev/jfi`), with the branch name as tag (`/` →
+  `-`, e.g. `dev/jfi` → `dev-jfi`). There are no version or SHA tags. To pin an
+  exact build, use the digest (`@sha256:...`) — **never write a tag that does not
+  exist**.
+- **`devcontainer up` on an existing container does not replay
+  `postStartCommand`**: for a full cycle, use `--remove-existing-container`
+  (volume preserved) or run `devbox-agent-relay start; onstart --no-shell`
+  manually.
+- Only add the native-Linux agent mount if the host socket really exists
+  (`test -S "$SSH_AUTH_SOCK"`); otherwise the mount itself fails container
+  creation.
+
+> **Stale image trap**: the CLI reuses the image if the tag exists locally, even
+> if outdated (symptom: stale configs, missing binaries, or an image label that
+> predates the mounts). Run `docker pull ghcr.io/busymoood/docker-ide:main`
+> before `up`, or pin the exact digest.
 
 ---
 
@@ -144,7 +179,8 @@ Leave the session with `docker exec -it <container> zsh -l` (zsh is the default 
 | `ssh-add -l` → `No such file or directory` (Docker Desktop) | local relay dead / never started | `devbox-agent-relay start`; check on the host `lsof -iTCP:4242 -sTCP:LISTEN` |
 | `ssh-add -l` → `communication with agent failed` | host agent muted (Bitwarden locked) | unlock Bitwarden; `ssh-add -l` must list keys **on the host** first |
 | after `devcontainer up` nothing is replayed | `postStartCommand` does not run on an existing container | `devcontainer up --remove-existing-container` (volume preserved) or `devbox-agent-relay start; onstart --no-shell` |
-| configs absent or stale in the container | stale local image (configs are in the image) | `docker pull ghcr.io/busymoood/dotfiles-docker:latest` then recreate the container |
+| configs absent or stale in the container | stale local image (configs are in the image) | `docker pull ghcr.io/busymoood/docker-ide:latest` then recreate the container |
+| container creation fails on `bind source path does not exist` for `/var/run/docker.sock` | the image label mounts the host socket (Podman rootless, custom `DOCKER_HOST`) | use a host with `/var/run/docker.sock`, or another image |
 | `Permission denied` on `~/.local/share/nvim` (LazyVim installs no plugin) | `devbox-home` volume created `root:root` by Docker | fixed since v0.4.0 (`onstart` fixes state-volume permissions); otherwise `sudo chown -R dev:dev ~/.local` |
 | "Download spell file?" prompt for `fr` | French dictionary missing | fixed since v0.4.1 (fr preinstalled in the NeoVim runtime); otherwise answer `y` once |
 | `[supermaven-nvim] sm-agent download failed` | plugin writes a **relative** temporary file; `WORKDIR` not writable | fixed since v0.4.1 (`WORKDIR /home/dev`); otherwise `cd ~` before launching nvim |
@@ -163,7 +199,7 @@ Leave the session with `docker exec -it <container> zsh -l` (zsh is the default 
   devcontainer up --workspace-folder .
   docker exec -it <container> zsh
   ```
-- Update reminder: `docker pull ghcr.io/busymoood/dotfiles-docker:latest` (or a pinned digest). Configs are in the image: to change them, edit `zshrc/` or `neovim/` in the image repository, push to `main` (CI rebuilds), then pull the image and **Rebuild Container** on each machine.
+- Update reminder: `docker pull ghcr.io/busymoood/docker-ide:latest` (or a pinned digest). Configs **and** the devcontainer wiring are in the image: to change them, edit `zshrc/`, `neovim/` or the `devcontainer.metadata` label, push to `main` (CI rebuilds), then pull the image and **Rebuild Container** on each machine.
 
 ---
 
@@ -176,7 +212,7 @@ No private key ever leaves **Bitwarden on your main machine**. What travels is o
 | **Native Linux** — VPS, Raspberry Pi, WSL2 with native Docker | direct socket mount | `-v "$SSH_AUTH_SOCK:/ssh-agent" -e SSH_AUTH_SOCK=/ssh-agent` (direct mount, no helper needed) |
 | **Docker Desktop** — macOS, Windows/WSL2 with Docker Desktop integration | **TCP relay** (a non-Docker Unix socket cannot be mounted) | host: `socat TCP-LISTEN:4242,bind=0.0.0.0,reuseaddr,fork UNIX-CONNECT:$HOME/.bitwarden-ssh-agent.sock` (launchd service) · container: `-e SSH_AUTH_SOCK=/tmp/ssh-agent.sock -e DEVBOX_SSH_RELAY=1` |
 
-`devbox-agent-relay start` covers both modes: if the socket is already present (direct mount) it only checks it, otherwise it creates the TCP relay.
+`devbox-agent-relay start` covers every mode: socket already present (direct mount → only checks it), host socket mounted at `/ssh-agent` while `SSH_AUTH_SOCK` points at the relay path (creates a symlink), otherwise TCP relay.
 
 **`devbox-agent-relay` helper** (baked into the image):
 
@@ -225,8 +261,11 @@ devbox-agent-relay start
 | `ssh-add -l` → `communication with agent failed` | muted host agent (Bitwarden locked) | unlock Bitwarden, `ssh-add -l` on the host, then `devbox-agent-relay start` |
 | stale configs after a `devcontainer up` | `postStartCommand` not replayed on an existing container / stale local image | `docker pull …` then `devcontainer up --remove-existing-container` (volume preserved) |
 
-**Dev container variant — native Docker** (README default = Docker Desktop): in `.devcontainer/devcontainer.json`, replace `"SSH_AUTH_SOCK": "${localEnv:DEVBOX_SSH_AUTH_SOCK:/tmp/ssh-agent.sock}"` with `"SSH_AUTH_SOCK": "/ssh-agent"` and uncomment in `mounts`:
+**Dev container variant — native Docker** (the image default targets Docker Desktop): the label already points `SSH_AUTH_SOCK` at `/tmp/ssh-agent.sock`, so just forward the host socket — `devbox-agent-relay` links `/ssh-agent` to that path. Add to `.devcontainer/devcontainer.json`:
 
 ```jsonc
-"source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind"
+"mounts": ["source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind"]
 ```
+
+No `containerEnv` override is needed (and if you set `SSH_AUTH_SOCK=/ssh-agent`
+yourself, it simply wins over the label).

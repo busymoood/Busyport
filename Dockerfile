@@ -22,8 +22,8 @@ USER root
 # --- "dev" user --------------------------------------------------------------
 # The base image ships a default non-root account (UID 1000, home
 # /home/<account>). Rename it to `dev` (environment name, independent of any
-# editor): home /home/dev, dev group, renamed sudoers entry, updated
-# devcontainer metadata so `remoteUser` defaults to `dev`.
+# editor): home /home/dev, dev group, renamed sudoers entry. `remoteUser` is set
+# by the devcontainer metadata label at the end of this file.
 RUN set -eux; \
     old_user="$(getent passwd 1000 | cut -d: -f1)"; \
     test -n "$old_user"; \
@@ -35,7 +35,6 @@ RUN set -eux; \
       sed -i "s/^${old_user}/dev/" /etc/sudoers.d/dev; \
     fi; \
     chown -R dev:dev /home/dev
-LABEL devcontainer.metadata='[{"remoteUser":"dev"}]'
 
 # --- Base system tools -------------------------------------------------------
 # clangd + clang-format are required by the NeoVim config:
@@ -231,3 +230,26 @@ WORKDIR /home/dev
 # Without a TTY (e.g. postStartCommand), use: onstart --no-shell
 ENTRYPOINT ["/usr/local/bin/onstart"]
 CMD ["zsh", "-l"]
+
+# --- Self-describing image (Dev Containers) ----------------------------------
+# The image carries its whole devcontainer configuration in the
+# `devcontainer.metadata` label: the devcontainer CLI, VS Code and JetBrains
+# merge it with the project's devcontainer.json. A consuming project therefore
+# only needs `{ "image": "ghcr.io/busymoood/docker-ide:main" }`.
+#
+#   remoteUser       dev (set here because the label below replaces the base one)
+#   mounts           state volumes + host Docker socket (root-equivalent on the
+#                    host: explicit, documented choice of the image)
+#   containerEnv     SSH_AUTH_SOCK expected by devbox-agent-relay
+#   postStartCommand bootstrap; collected (not overridden) when the project has
+#                    its own postStartCommand
+#
+# Not expressible in a label: `image`, `name`, `workspaceMount`,
+# `workspaceFolder` (the workspace lands in the default /workspaces/<repo>).
+#
+# NB 1: this label REPLACES the one inherited from
+#   mcr.microsoft.com/devcontainers/base (common-utils, git, remoteUser=vscode):
+#   Dockerfile labels have no append semantics. Keep the JSON on a single line.
+# NB 2: kept last on purpose — editing the wire-up must not invalidate the apt,
+#   NeoVim, lazygit or OpenCode layers. CI asserts the label after pushing.
+LABEL devcontainer.metadata='[{"remoteUser":"dev","mounts":["source=devbox-home,target=/home/dev/.local,type=volume","source=devbox-docker,target=/home/dev/.docker,type=volume","source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"],"containerEnv":{"SSH_AUTH_SOCK":"/tmp/ssh-agent.sock"},"postStartCommand":"devbox-agent-relay start; onstart --no-shell"}]'
