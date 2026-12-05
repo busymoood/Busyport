@@ -1,15 +1,7 @@
+// The image is self-describing: mounts (state volumes + host Docker socket),
+// containerEnv (SSH_AUTH_SOCK) and postStartCommand (agent relay + bootstrap)
+// all come from its `devcontainer.metadata` label (see Dockerfile).
+// Nothing else to declare — this file is the whole configuration.
 {
-  "name": "devbox",
-  "image": "ghcr.io/busymoood/docker-ide:latest",
-  "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
-  "workspaceFolder": "/workspace",
-  "containerEnv": {
-    "SSH_AUTH_SOCK": "/tmp/ssh-agent.sock"
-  },
-  "mounts": [
-    "source=devbox-home,target=/home/dev/.local,type=volume",
-    "source=devbox-docker,target=/home/dev/.docker,type=volume",
-    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"
-  ],
-  "postStartCommand": "devbox-agent-relay start; onstart --no-shell"
+  "image": "ghcr.io/busymoood/docker-ide:latest"
 }

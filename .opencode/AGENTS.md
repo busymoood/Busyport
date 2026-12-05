@@ -1,6 +1,7 @@
 # Architecture of a Portable Devbox
 
-This repository builds **ghcr.io/busymoood/dotfiles-docker**: a multi-arch
+This repository builds **ghcr.io/busymoood/docker-ide** (public package name,
+kept after the repository was renamed `dotfiles-docker`): a multi-arch
 (linux/amd64 + linux/arm64) development image based on Ubuntu 24.04, with zsh,
 tmux, NeoVim/LazyVim, lazygit, ripgrep, fd, fzf, OpenCode and the Docker CLI
 (compose/buildx plugins; no daemon — Docker-outside-of-Docker).
@@ -10,9 +11,11 @@ tmux, NeoVim/LazyVim, lazygit, ripgrep, fd, fzf, OpenCode and the Docker CLI
 Everything needed to work is self-contained in the image; nothing is cloned or
 downloaded at container startup.
 
-- **Image = binaries + configs.** Tools are installed at build time. Personal
-  configs are versioned in this repository and baked into the image, then
-  symlinked into the `dev` user's `$HOME`.
+- **Image = binaries + configs + devcontainer wiring.** Tools are installed at
+  build time. Personal configs are versioned in this repository and baked into
+  the image, then symlinked into the `dev` user's `$HOME`. The `devcontainer.metadata`
+  label (see §3) carries the mounts/env/bootstrap, so a consuming project needs
+  a one-line `devcontainer.json`.
 - **State volume = runtime state.** `~/.local` is a named Docker volume
   (`devbox-home`) for LazyVim/Mason and other tool state that must survive
   container recreation.
@@ -37,14 +40,15 @@ downloaded at container startup.
 | `lazygit/config.yml` | Global lazygit config (nvim as editor) |
 | `onstart.sh` | Image entrypoint / bootstrap, also usable as `onstart --no-shell` |
 | `devbox-agent-relay` | Recreates the host SSH agent socket from a TCP relay |
-| `.devcontainer/devcontainer.json` | Sample devcontainer definition used in this repository |
-| `.github/workflows/ci.yml` | Buildx + publish to GHCR (amd64 + arm64) on push to `main` only (tags `main` + `latest`); other branches are published only via manual `workflow_dispatch` (tag = branch name) |
+| `.devcontainer/devcontainer.json` | Dogfooding sample: a one-line config relying on the image label |
+| `.github/workflows/ci.yml` | Buildx + publish to GHCR (amd64 + arm64) on push to `main` only (tags `main` + `latest`); other branches are published only via manual `workflow_dispatch` (tag = branch name); the last step asserts the `devcontainer.metadata` label |
 | `.opencode/AGENTS.md` | Project instructions (loaded explicitly via `.opencode/opencode.jsonc`) |
 | `.opencode/devbox-install-agents.md` | Runbook to copy into other repositories' `.opencode/` for agent-driven devcontainer setup |
 
-The `devbox-docker` volume (registry credentials) and the `/var/run/docker.sock`
-bind mount are declared in `.devcontainer/devcontainer.json` and in the
-`docker run` snippets of `README.md`.
+The `devbox-home` / `devbox-docker` volumes and the `/var/run/docker.sock` bind
+mount are declared in the image's `devcontainer.metadata` label (single source of
+truth) **and** in the `docker run` snippets of `README.md` (`docker run` ignores
+labels).
 
 ## 3. How configs are installed
 
@@ -72,6 +76,37 @@ republishes the image. On each machine, pull the image and recreate the
 container. LazyVim plugins are installed at runtime into the `devbox-home`
 volume and update independently of the image.
 
+### Devcontainer metadata (image label)
+
+Everything a dev container needs beyond `image` and the workspace location is
+baked into the `devcontainer.metadata` label (Dockerfile, after the `usermod`
+block):
+
+| Property | Value |
+| --- | --- |
+| `remoteUser` | `dev` |
+| `mounts` | `devbox-home` → `~/.local`, `devbox-docker` → `~/.docker`, `/var/run/docker.sock` → host daemon |
+| `containerEnv.SSH_AUTH_SOCK` | `/tmp/ssh-agent.sock` |
+| `postStartCommand` | `devbox-agent-relay start; onstart --no-shell` |
+
+Rules:
+
+- Anything every consumer must have (mount, env var, bootstrap step) goes in
+  this label, never in the README snippets. A project's `devcontainer.json` only
+  lists what cannot be tagged: `image`, `name`, `workspaceMount`,
+  `workspaceFolder`.
+- The label **replaces** the one inherited from
+  `mcr.microsoft.com/devcontainers/base` (`common-utils`, `git`,
+  `remoteUser=vscode`). Dockerfile labels have no append semantics: keep the
+  whole JSON on one line and re-apply needed entries by hand.
+- The host Docker socket bind is part of the label. Docker refuses a bind whose
+  source does not exist, so a dev container from this image requires
+  `/var/run/docker.sock`; and since merges only add mounts, a project cannot opt
+  out. That is a documented, deliberate choice.
+- `docker run` ignores labels: VPS/RPi users still declare the same mounts
+  manually (see §6).
+- CI asserts the label is present and parseable after pushing.
+
 ## 4. Editors
 
 - The image exports `EDITOR=nvim VISUAL=nvim`, and `onstart.sh` sets
@@ -92,7 +127,9 @@ Runs at every start (entrypoint, or `onstart --no-shell` from
 1. Fix permissions on the `~/.local` and `~/.docker` volumes and persist the
    Supermaven state.
 2. Add github.com to `~/.ssh/known_hosts`.
-3. Detect the forwarded SSH agent (with optional TCP relay retry).
+3. Detect the forwarded SSH agent (with optional TCP relay retry):
+   `devbox-agent-relay` also links a host socket mounted at `/ssh-agent`
+   (native Linux dev containers) to the label's `/tmp/ssh-agent.sock`.
 4. Mirror the Docker socket's GID into `/etc/group` and add `dev`, so the CLI
    can reach the host daemon without sudo. Warn (never fail) if unmounted.
 5. Ensure `core.editor = nvim`.
@@ -101,18 +138,24 @@ Runs at every start (entrypoint, or `onstart --no-shell` from
 
 ## 6. Usage
 
-Dev container (see `README.md` for the full snippet):
+Dev container — the image label provides everything, so the project file is:
+
+```jsonc
+{ "image": "ghcr.io/busymoood/docker-ide:main" }
+```
 
 ```bash
 devcontainer up --workspace-folder .
 docker exec -it <container> zsh
 ```
 
-In both cases the container needs `/var/run/docker.sock` and the `devbox-docker`
-volume for Docker to be usable from inside (see `README.md`). Socket access is
-root-equivalent on the host.
+The Docker socket is mounted by the label (root-equivalent on the host) and the
+`devbox-docker` volume keeps registry credentials. Native Linux users add
+`"mounts": ["source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind"]` to
+forward their agent.
 
-VPS / Raspberry Pi (same multi-arch tag):
+VPS / Raspberry Pi (same multi-arch tag, mounts declared by hand because
+`docker run` ignores labels):
 
 ```bash
 docker run -d --name devbox \
@@ -121,7 +164,7 @@ docker run -d --name devbox \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/devbox/workspaces:/workspace \
   -v "$SSH_AUTH_SOCK:/ssh-agent" -e SSH_AUTH_SOCK=/ssh-agent \
-  ghcr.io/busymoood/dotfiles-docker:main sleep infinity
+  ghcr.io/busymoood/docker-ide:main sleep infinity
 docker exec -it devbox zsh
 ```
 

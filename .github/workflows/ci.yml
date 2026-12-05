@@ -51,6 +51,7 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push (linux/amd64 + linux/arm64)
+        id: build
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -60,3 +61,27 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # The image is self-describing for Dev Containers: a broken/absent label
+      # silently removes the state volumes, the Docker socket and the bootstrap
+      # from every consuming project — fail the build instead.
+      - name: Validate devcontainer metadata label
+        run: |
+          set -euo pipefail
+          docker buildx imagetools inspect "$IMAGE@${{ steps.build.outputs.digest }}" \
+            --format '{{json .Image}}' > "$RUNNER_TEMP/image.json"
+
+          # Present on every published platform and parseable as JSON
+          jq -e '[.[] | .config.Labels["devcontainer.metadata"]
+                  | select(. != null)] | length > 0' "$RUNNER_TEMP/image.json"
+
+          # 2 state volumes + the host Docker socket
+          jq -e '[.[] | .config.Labels["devcontainer.metadata"]
+                  | select(. != null) | fromjson | .[].mounts[]?] | length >= 3' "$RUNNER_TEMP/image.json"
+
+          # Bootstrap hook and SSH agent socket expected by onstart.sh
+          jq -e '[.[] | .config.Labels["devcontainer.metadata"]
+                  | select(. != null) | fromjson | .[]]
+                 | .[0]
+                 | (.postStartCommand != null and .containerEnv.SSH_AUTH_SOCK != null)' \
+            "$RUNNER_TEMP/image.json"

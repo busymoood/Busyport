@@ -14,29 +14,57 @@ An all-in-one Docker image (**NeoVim + LazyVim**, **tmux**, **zsh**, **LazyGit**
 
 Personal configs (**zsh**, **tmux**, **NeoVim/LazyVim**, **lazygit**) are **baked into the image**: no network clone at startup, even without an SSH agent.
 
+The devcontainer wiring (state volumes, host Docker socket, `SSH_AUTH_SOCK`, bootstrap) is baked into the image's `devcontainer.metadata` label: a project only needs a one-line `.devcontainer/devcontainer.json`.
+
 ## Quickstart
 
 ### 1. `.devcontainer/devcontainer.json`
 
-At the root of the project repository:
+The image is **self-describing**: its `devcontainer.metadata` label already
+declares the state volumes, the host Docker socket, `SSH_AUTH_SOCK` and the
+bootstrap (`postStartCommand`). The devcontainer CLI, VS Code and JetBrains merge
+that label with the project file, which shrinks to one line:
 
 ```jsonc
 // .devcontainer/devcontainer.json
 {
-  "name": "devbox",
-  "image": "ghcr.io/busymoood/docker-ide:main", // or :latest — see "Updating the image"
+  "image": "ghcr.io/busymoood/docker-ide:latest" // or :latest — see "Updating the image"
+}
+```
+
+What the label provides:
+
+| Property | Value |
+| --- | --- |
+| `remoteUser` | `dev` |
+| `mounts` | `devbox-home` → `/home/dev/.local` (tool state), `devbox-docker` → `/home/dev/.docker` (registry credentials), `/var/run/docker.sock` → host daemon |
+| `containerEnv` | `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` |
+| `postStartCommand` | `devbox-agent-relay start; onstart --no-shell` |
+
+⚠️ The Docker socket bind is **part of the image**: anyone using this image from
+a dev container gets root-equivalent access to the host daemon. Mounts are merged
+by the spec, never subtracted, so a project cannot opt out — use a different
+image if that is not acceptable.
+
+Inspect the declaration at any time:
+
+```bash
+docker image inspect ghcr.io/busymoood/docker-ide:latest\
+  --format '{{index .Config.Labels "devcontainer.metadata"}}' | jq
+```
+
+Two things are deliberately **not** baked in (not universal), so add them only
+if you need them:
+
+```jsonc
+{
+  "image": "ghcr.io/busymoood/docker-ide:latest",
+  // Only if you want /workspace instead of the default /workspaces/<repo>
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspace,type=bind",
   "workspaceFolder": "/workspace",
-  "containerEnv": {
-    "SSH_AUTH_SOCK": "${localEnv:DEVBOX_SSH_AUTH_SOCK:/tmp/ssh-agent.sock}"
-  },
-  "mounts": [
-    "source=devbox-home,target=/home/dev/.local,type=volume", // tool state, kept between sessions
-    "source=devbox-docker,target=/home/dev/.docker,type=volume", // docker login credentials
-    "source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind" // host daemon
-  ],
-  // SSH agent then local bootstrap (no clone)
-  "postStartCommand": "devbox-agent-relay start; onstart --no-shell"
+  // Native Linux only (no Docker Desktop → no TCP relay): forward the host
+  // agent; devbox-agent-relay links it to the label's SSH_AUTH_SOCK socket.
+  "mounts": ["source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind"]
 }
 ```
 
@@ -48,7 +76,9 @@ devcontainer up --workspace-folder .
 docker exec -it <container-name> zsh                    # enter the container
 ```
 
-`onstart` (the image entrypoint) prepares the state volume, checks the SSH agent, aligns the Docker socket GID and sets the git editor. Configs are already present in the image.
+`onstart` (the image entrypoint, run again by `postStartCommand`) prepares the
+state volumes, checks the SSH agent, aligns the Docker socket GID and sets the
+git editor. Configs are already present in the image.
 
 ## VPS / Raspberry Pi
 
@@ -80,7 +110,7 @@ newgrp docker        # quick: new shell with the docker group active
 ### 2. Pull the image
 
 ```bash
-docker pull ghcr.io/busymoood/docker-ide:main
+docker pull ghcr.io/busymoood/docker-ide:latest
 ```
 
 ### 3. Run the container with your projects mounted
@@ -98,7 +128,7 @@ docker run -d --name devbox \
   -v <your-projects-home>:/host-home \
   -v "$SSH_AUTH_SOCK:/ssh-agent" \
   -e SSH_AUTH_SOCK=/ssh-agent \
-  ghcr.io/busymoood/docker-ide:main \
+  ghcr.io/busymoood/docker-ide:latest \
   sleep infinity
 
 docker exec -it devbox zsh
@@ -126,7 +156,7 @@ docker exec -it devbox zsh -lc 'ln -sfn /host-home /workspace/vps-home'
 A mount cannot be added to an existing container: remove and recreate it. The volume and bind mounts are preserved.
 
 ```bash
-docker pull ghcr.io/busymoood/docker-ide:main
+docker pull ghcr.io/busymoood/docker-ide:v1.0.0
 docker stop devbox && docker rename devbox devbox-old   # keep a fallback
 # re-run the exact same `docker run` command from step 3
 docker exec -it devbox zsh -lc 'nvim --version | head -1'
@@ -135,12 +165,17 @@ docker rm -f devbox-old
 
 ## Updating the image
 
-Binaries **and** configs come from the image. The devcontainers CLI reuses the local image if the tag exists, even if outdated: you must **force a pull** then **recreate** the container. The state volumes (`devbox-home` and `devbox-docker`) are preserved.
-
 ```bash
-# :latest tag — explicit re-pull, otherwise the stale local image is reused
-docker pull ghcr.io/busymoood/docker-ide:main
+# explicit re-pull, otherwise the stale local image is reused
+docker pull ghcr.io/busymoood/docker-ide:latest
 devcontainer up --workspace-folder . --remove-existing-container
 ```
 
 Then enter the recreated container: `docker exec -it <container-name> zsh`.
+
+Check what the tooling actually merged (label + project file):
+
+```bash
+devcontainer up --workspace-folder . --include-merged-configuration \
+  | jq '.mergedConfiguration | {mounts, containerEnv, postStartCommands, remoteUser}'
+```
