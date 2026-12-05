@@ -186,6 +186,26 @@ RUN set -eux; \
     install /tmp/lazygit /usr/local/bin/lazygit; \
     rm /tmp/lazygit /tmp/lazygit.tar.gz
 
+# --- AIChat (official multi-arch binary) --------------------------------------
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) AICHAT_ARCH=x86_64; AICHAT_SHA256=6b0cc08c5ceb551dc52bfac2221752f82215be5908c70605d655e9b91ab1557c ;; \
+      arm64) AICHAT_ARCH=aarch64; AICHAT_SHA256=eb1cd0948569404c5d9d01c10b32b902e11f8231073315456454dec246bdf26e ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    AICHAT_ASSET="aichat-v0.30.0-${AICHAT_ARCH}-unknown-linux-musl.tar.gz"; \
+    AICHAT_URL="$(curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+      https://api.github.com/repos/sigoden/aichat/releases/tags/v0.30.0 \
+      | jq -er --arg n "$AICHAT_ASSET" '.assets[] | select(.name == $n) | .url')"; \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+      -H 'Accept: application/octet-stream' -o /tmp/aichat.tar.gz "$AICHAT_URL"; \
+    printf '%s  %s\n' "$AICHAT_SHA256" /tmp/aichat.tar.gz | sha256sum -c -; \
+    tar -C /tmp -xzf /tmp/aichat.tar.gz aichat; \
+    install /tmp/aichat /usr/local/bin/aichat; \
+    rm /tmp/aichat /tmp/aichat.tar.gz; \
+    aichat --version
+
 # --- French spell dictionaries -----------------------------------------------
 # NeoVim only ships English (en.utf-8.spl). Without fr.utf-8.spl, setting
 # `spelllang=fr` triggers a "Download spell file?" prompt at startup.
@@ -209,6 +229,13 @@ RUN install -m 0755 /tmp/onstart.sh /usr/local/bin/onstart && rm /tmp/onstart.sh
 COPY devbox-agent-relay /tmp/devbox-agent-relay
 RUN install -m 0755 /tmp/devbox-agent-relay /usr/local/bin/devbox-agent-relay \
   && rm /tmp/devbox-agent-relay
+
+# Copy only the versioned AIChat files; credentials are supplied at runtime.
+COPY aichat/config.yaml /opt/devbox-config/aichat/config.yaml
+COPY aichat/roles/gitcommit.md /opt/devbox-config/aichat/roles/gitcommit.md
+RUN install -d -o dev -g dev /home/dev/.config/aichat/roles \
+    && ln -s /opt/devbox-config/aichat/config.yaml /home/dev/.config/aichat/config.yaml \
+    && ln -s /opt/devbox-config/aichat/roles/gitcommit.md /home/dev/.config/aichat/roles/gitcommit.md
 
 # --- OpenCode V2 (official installer from opencode.ai) ----------------------
 USER dev
