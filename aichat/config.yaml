@@ -1,0 +1,16 @@
+model: deepseek:deepseek-flash
+save: false
+function_calling: false
+
+clients:
+  - type: openai-compatible
+    name: deepseek
+    api_base: https://api.deepseek.com
+    models:
+      - name: deepseek-flash
+    patch:
+      chat_completions:
+        '^deepseek-flash$':
+          body:
+            thinking:
+              type: disabled
