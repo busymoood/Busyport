@@ -80,21 +80,6 @@ docker exec -it <container-name> zsh                    # enter the container
 state volumes, checks the SSH agent, aligns the Docker socket GID and sets the
 git editor. Configs are already present in the image.
 
-## AI commit messages
-
-The devbox ships [AIChat](https://github.com/sigoden/aichat) and
-[gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim). The
-[AIChat configuration](aichat/config.yaml) selects DeepSeek Flash and the
-[gitcommit role](aichat/roles/gitcommit.md) defines the commit message format.
-
-In the devbox's zsh, enter your API key before starting Git, LazyGit, or Neovim
-(including the parent Neovim if you open LazyGit in its terminal):
-
-```zsh
-read -rs 'DEEPSEEK_API_KEY?DeepSeek API key: ' && export DEEPSEEK_API_KEY
-print
-```
-
 ## VPS / Raspberry Pi
 
 On any SSH host (VPS, RPi 4/5 **64-bit**), the image runs as a long-lived container that you enter with `docker exec`. The image is multi-arch (amd64 + arm64), so the **same tag** works everywhere — verify with `docker image inspect ... --format '{{.Architecture}}'`.
