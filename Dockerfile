@@ -233,9 +233,11 @@ RUN install -m 0755 /tmp/devbox-agent-relay /usr/local/bin/devbox-agent-relay \
 # Copy only the versioned AIChat files; credentials are supplied at runtime.
 COPY aichat/config.yaml /opt/devbox-config/aichat/config.yaml
 COPY aichat/roles/gitcommit.md /opt/devbox-config/aichat/roles/gitcommit.md
+COPY aichat/roles/changelog.md /opt/devbox-config/aichat/roles/changelog.md
 RUN install -d -o dev -g dev /home/dev/.config/aichat/roles \
     && ln -s /opt/devbox-config/aichat/config.yaml /home/dev/.config/aichat/config.yaml \
-    && ln -s /opt/devbox-config/aichat/roles/gitcommit.md /home/dev/.config/aichat/roles/gitcommit.md
+    && ln -s /opt/devbox-config/aichat/roles/gitcommit.md /home/dev/.config/aichat/roles/gitcommit.md \
+    && ln -s /opt/devbox-config/aichat/roles/changelog.md /home/dev/.config/aichat/roles/changelog.md
 
 # --- OpenCode V2 (official installer from opencode.ai) ----------------------
 USER dev
