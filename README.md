@@ -2,9 +2,7 @@
 
 <img src="assets/img/logo.png" width="250" alt="logo">
 
-<br/>
-
-# Busyport
+# Busyport | IDE
 
 </div>
 
