@@ -73,11 +73,9 @@ RUN set -eux; \
       arm64) TS_ARCH=arm64; TS_SHA256=98a710e8ab9d502c50b02acd32d553c5fb5d00285cd458e5907af8a580c5a4ea ;; \
       *) echo "unsupported architecture" >&2; exit 1 ;; \
     esac; \
-    TS_URL="$(curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-      https://api.github.com/repos/tree-sitter/tree-sitter/releases/tags/v0.26.1 \
-      | jq -er --arg name "tree-sitter-linux-${TS_ARCH}.gz" '.assets[] | select(.name == $name) | .url')"; \
     curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-      -H 'Accept: application/octet-stream' -o /tmp/tree-sitter.gz "$TS_URL"; \
+      -o /tmp/tree-sitter.gz \
+      "https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.1/tree-sitter-linux-${TS_ARCH}.gz"; \
     printf '%s  %s\n' "$TS_SHA256" /tmp/tree-sitter.gz | sha256sum -c -; \
     gzip -dc /tmp/tree-sitter.gz > /usr/local/bin/tree-sitter; \
     chmod 0755 /usr/local/bin/tree-sitter; \
