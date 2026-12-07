@@ -1,15 +1,20 @@
 # AI-assisted commit messages and changelog edits
 
 The devbox uses [AIChat](https://github.com/sigoden/aichat) with
-[DeepSeek Flash](aichat/config.yaml) to draft commit messages and rewrite
+[DeepSeek Flash](config.yaml) to draft commit messages and rewrite
 changelog entries. In Neovim, [gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim)
-uses the [`gitcommit` role](aichat/roles/gitcommit.md) to format commit messages.
+uses the [`gitcommit` role](roles/gitcommit.md) to format commit messages.
 
 ## Set up your DeepSeek API key
 
-Run this in the devbox's zsh, then launch Git, Lazygit, or Neovim from that same
-shell so they inherit the key. If you run Lazygit inside Neovim's terminal,
-export the key before launching Neovim itself.
+For a key that survives container recreation, put `DEEPSEEK_API_KEY` in your
+[host `.ai.env` file](../README.md#optional-ai-api-keys-with-aienv) and load it
+when creating the container. AIChat, GitcommitAI, and changelog rewrites all
+use this one variable. The bundled config uses DeepSeek; supplying only
+`OPENAI_API_KEY` does not switch these tools to OpenAI.
+
+For a one-off session, run this in the devbox's zsh, then launch Git, Lazygit,
+or Neovim from that same shell so they inherit the key:
 
 ```zsh
 read -rs 'DEEPSEEK_API_KEY?DeepSeek API key: ' && export DEEPSEEK_API_KEY
@@ -30,7 +35,7 @@ print
 
 1. In LazyVim, open `CHANGELOG.md` and use `V` to select the draft entries.
 2. Press `<leader>cr`. AIChat sends the selected lines to DeepSeek using the
-   [`changelog` role](aichat/roles/changelog.md).
+   [`changelog` role](roles/changelog.md).
 3. Review the diff, then press `Enter` to apply the rewrite or `q` to discard it.
 
 From the terminal, you can print a suggested rewrite with:

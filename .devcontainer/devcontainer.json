@@ -1,7 +1,13 @@
 // The image is self-describing: mounts (state volumes + host Docker socket),
 // containerEnv (SSH_AUTH_SOCK) and postStartCommand (agent relay + bootstrap)
 // all come from its `devcontainer.metadata` label (see Dockerfile).
-// Nothing else to declare — this file is the whole configuration.
+// This repo also demonstrates loading optional AI keys from a local env file.
 {
-  "image": "ghcr.io/busymoood/docker-ide:latest"
+  "image": "ghcr.io/busymoood/docker-ide:latest",
+  "initializeCommand": [
+    "sh", "-c",
+    "if [ ! -e \"$1/.ai.env\" ]; then umask 077; cp -n \"$1/.ai.env.example\" \"$1/.ai.env\"; fi",
+    "sh", "${localWorkspaceFolder}"
+  ],
+  "runArgs": ["--env-file", "${localWorkspaceFolder}/.ai.env"]
 }

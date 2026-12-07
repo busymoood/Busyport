@@ -80,6 +80,55 @@ docker exec -it <container-name> zsh                    # enter the container
 state volumes, checks the SSH agent, aligns the Docker socket GID and sets the
 git editor. Configs are already present in the image.
 
+## Optional: AI API keys with `.ai.env`
+
+**This repository's dev container** reads `.ai.env` from the repository root.
+You can create it before launching. If it's missing, the dev container copies
+[`.ai.env.example`](.ai.env.example) without overwriting an existing file.
+`.ai.env` is ignored by Git and excluded from the Docker build context.
+To enable DeepSeek, set `DEEPSEEK_API_KEY` in `.ai.env` without quotes. If the
+container already exists, recreate it to load the file:
+
+```bash
+devcontainer up --workspace-folder . --remove-existing-container
+```
+
+**For other projects or plain Docker**, create `~/.config/devbox/.ai.env` on
+the machine that runs the Docker CLI. Keep it outside your repository and
+restrict access with
+`chmod 600 ~/.config/devbox/.ai.env`. Replace the placeholders and omit any
+provider you don't use:
+
+```dotenv
+DEEPSEEK_API_KEY=your-deepseek-key
+OPENAI_API_KEY=your-openai-key
+```
+
+**Other dev containers:** add `runArgs` to `.devcontainer/devcontainer.json`, keeping
+any existing settings:
+
+```jsonc
+{
+  "image": "ghcr.io/busymoood/docker-ide:latest",
+  "runArgs": ["--env-file", "${localEnv:HOME}/.config/devbox/.ai.env"]
+}
+```
+
+**Plain Docker:** add `--env-file "$HOME/.config/devbox/.ai.env"` before the
+image name in your `docker run` command.
+
+Both methods make the keys available inside the container, including in
+`docker exec` sessions. Recreate the container to pick up changes to the file.
+The keys stay out of the image, but anyone with access to `docker inspect` on
+the container can read them.
+
+- **AIChat, GitcommitAI and changelog rewrites** use `DEEPSEEK_API_KEY` with
+  the bundled configuration. See the [AIChat guide](aichat/README.md).
+- **OpenCode V2** can use the provider variables from the container environment
+  when launched with `opencode --standalone`. If you use the shared service,
+  see [OpenCode's environment setup](https://opencode.ai/docs/cli/providers#environment).
+  You can also use `/connect`; saved accounts persist in `devbox-home` by default.
+
 ## VPS / Raspberry Pi
 
 On any SSH host (VPS, RPi 4/5 **64-bit**), the image runs as a long-lived container that you enter with `docker exec`. The image is multi-arch (amd64 + arm64), so the **same tag** works everywhere — verify with `docker image inspect ... --format '{{.Architecture}}'`.
@@ -115,6 +164,8 @@ docker pull ghcr.io/busymoood/docker-ide:latest
 
 ### 3. Run the container with your projects mounted
 
+To supply AI API keys, see [Optional: AI API keys with `.ai.env`](#optional-ai-api-keys-with-aienv).
+
 From your laptop, connect **with agent forwarding** so no private key is ever copied to the server:
 
 ```bash
@@ -126,6 +177,7 @@ docker run -d --name devbox \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /opt/devbox/workspaces:/workspace \
   -v <your-projects-home>:/host-home \
+  --env-file "$HOME/<path-to>/.ai.env" \
   -v "$SSH_AUTH_SOCK:/ssh-agent" \
   -e SSH_AUTH_SOCK=/ssh-agent \
   ghcr.io/busymoood/docker-ide:latest \

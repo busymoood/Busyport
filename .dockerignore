@@ -8,6 +8,7 @@ LICENSE
 bin/
 .git/
 .gitignore
+.ai.env
 
 **/.git
 neovim/README.md
