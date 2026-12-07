@@ -129,6 +129,25 @@ the container can read them.
   see [OpenCode's environment setup](https://opencode.ai/docs/cli/providers#environment).
   You can also use `/connect`; saved accounts persist in `devbox-home` by default.
 
+## Optional: Git identity with `.ai.env`
+
+Add your name and email to the same `.ai.env` file, without quotes:
+
+```dotenv
+GIT_USER_NAME=Your Name
+GIT_USER_EMAIL=you@example.com
+```
+
+When the container starts, `onstart` applies the values you supply to Git's
+global configuration. Git and Lazygit both use it. The configuration is saved
+at `/home/dev/.local/gitconfig` in `devbox-home`, so omitting a variable later
+leaves its saved value in place. A repository's local Git configuration can
+still override the global identity.
+
+Recreate the container to load changes to `.ai.env`. To check the saved values
+from inside the container, run `git config --global user.name` and
+`git config --global user.email`.
+
 ## VPS / Raspberry Pi
 
 On any SSH host (VPS, RPi 4/5 **64-bit**), the image runs as a long-lived container that you enter with `docker exec`. The image is multi-arch (amd64 + arm64), so the **same tag** works everywhere — verify with `docker image inspect ... --format '{{.Architecture}}'`.

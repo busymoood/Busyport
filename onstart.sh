@@ -6,7 +6,7 @@
 #   2. SSH station: make sure github.com is known
 #   3. Check the forwarded SSH agent (wait for a relay started in parallel)
 #   4. Docker CLI: align the host socket's GID so `dev` can reach it
-#   5. git core.editor = nvim
+#   5. Git: persistent global config, optional identity, and nvim as editor
 #   6. Zsh as the default shell
 #   7. Start the session (zsh) when an interactive shell is requested
 #
@@ -23,6 +23,7 @@
 #                             (Docker Desktop, where a non-Docker Unix socket
 #                             cannot be mounted). Leave empty for direct mount.
 #   DEVBOX_SSH_RELAY_TARGET   relay target (host.docker.internal:4242)
+#   GIT_USER_NAME / GIT_USER_EMAIL  optional global Git identity
 set -euo pipefail
 
 NO_SHELL=0
@@ -145,19 +146,32 @@ if command -v docker >/dev/null 2>&1; then
 fi
 
 # ----------------------------------------------------------------------------
-# 5. Git: nvim as the commit message editor (unless already set). lazygit's
-# `C`/`R` commands go through this setting; file editing (`e`) uses lazygit's
-# own config (os.editPreset: nvim-remote).
-# Tolerant: ~/.gitconfig may be a single-file bind mount where git cannot
-# replace the file (no rename) — must not interrupt onstart.
+# 5. Git: seed the persistent config once, then apply any supplied identity.
+# Lazygit's C/R commands use core.editor; its file editing uses os.editPreset.
+# Keep booting if the config is read-only (for example, a single-file mount).
 # ----------------------------------------------------------------------------
-if [[ "$(git config --global core.editor || true)" != "nvim" ]]; then
-  if git config --global core.editor nvim 2>/dev/null; then
-    log "git core.editor = nvim"
-  else
-    warn "Could not write git core.editor (read-only git config?)."
+if [[ "${GIT_CONFIG_GLOBAL:-}" == "${LOCAL_DIR}/gitconfig" && ! -e "$GIT_CONFIG_GLOBAL" ]]; then
+  LEGACY_GIT_CONFIG="${HOME}/.gitconfig"
+  if [[ ! -f "$LEGACY_GIT_CONFIG" ]]; then
+    LEGACY_GIT_CONFIG="${XDG_CONFIG_HOME:-${HOME}/.config}/git/config"
+  fi
+  if [[ -f "$LEGACY_GIT_CONFIG" ]]; then
+    (umask 077; cp -n -- "$LEGACY_GIT_CONFIG" "$GIT_CONFIG_GLOBAL") \
+      || warn "Could not seed the persistent Git configuration."
   fi
 fi
+
+set_global_git_config() {
+  local key="$1" value="$2"
+  if [[ -n "$value" && "$(git config --global --get "$key" 2>/dev/null || true)" != "$value" ]]; then
+    git config --global --replace-all -- "$key" "$value" 2>/dev/null \
+      || warn "Could not write Git setting ${key} (read-only Git config?)."
+  fi
+}
+
+set_global_git_config core.editor nvim
+set_global_git_config user.name "${GIT_USER_NAME:-}"
+set_global_git_config user.email "${GIT_USER_EMAIL:-}"
 
 # ----------------------------------------------------------------------------
 # 6. Zsh as the default shell
