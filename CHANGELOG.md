@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-06
+
+### Added
+- [BusyGo](script/README.md), a Docker helper for Linux VPS and 64-bit Raspberry
+  Pi hosts. Download it with `curl` to start, enter, update, and switch devbox
+  image tags while preserving data in mounted directories and volumes.
+- Optional `.ai.env` support in this repository's dev container, with an example
+  file for AI provider keys and Git identity. Set `GIT_USER_NAME` and
+  `GIT_USER_EMAIL` to configure the devbox's global Git identity at startup.
+- Ship Tree-sitter CLI 0.26.1 on amd64 and arm64 so Neovim can build parsers
+  without fetching the CLI through Mason.
+
+### Changed
+- Persist global Git settings in the devbox state volume across container
+  recreations, seeding them from an existing global Git config when available.
+- Let LazyVim enable spell checking and line wrapping for text filetypes, with
+  French and English dictionaries configured.
+
+### Fixed
+- Keep non-modifiable Neovim buffers protected when entering them or returning
+  focus to the editor.
+- Make `:DiffviewFileHistory` available without opening a diff first.
+
+### Removed
+- Drop the browser-based Markdown preview, the Node/NVM fallback, the Svelte
+  and Rust extras, and `nvim-gdb` from the bundled Neovim configuration.
+  `clangd` and `clang-format` remain available for C and C++.
+
 ## [1.1.0] - 2026-12-06
 
 ### Added
