@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.2] - 2026-12-08
+
+### Added
+- Add a Busyport landing page and GitHub Pages deployment to download and use the `busygo` script.
+
+### Changed
+- Use zsh as the default entry shell for `busygo shell` instead of bash
+- Update the project's logo
+- Add the OSC 52 clipboard command for SSH sessions
+
 ## [1.1.1] - 2026-12-06
 
 ### Added
