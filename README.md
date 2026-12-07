@@ -175,6 +175,11 @@ getent group docker              # your user must appear in the member list
 newgrp docker        # quick: new shell with the docker group active
 ```
 
+**Quick setup with BusyGo.** Use [`busygo.sh`](script/README.md) to start,
+enter, and update the devbox on a 64-bit Raspberry Pi or Linux VPS. The guide
+shows how to download the script with `curl` and run it without cloning this
+repository.
+
 ### 2. Pull the image
 
 ```bash
