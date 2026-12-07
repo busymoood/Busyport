@@ -1,8 +1,5 @@
 # devbox — Portable development environment (terminal-first)
 # Multi-arch: linux/amd64 + linux/arm64
-# Ubuntu 24.04 (glibc 2.39) is required by the prebuilt Treesitter parsers of
-# nvim-treesitter (main branch) — on 22.04 (glibc 2.35) they fail with
-# "version `GLIBC_2.39' not found".
 FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -65,6 +62,27 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
   && clangd --version | head -1 \
   && clang-format --version
+
+# --- Tree-sitter CLI ---------------------------------------------------------
+# nvim-treesitter needs this binary to build parsers. Install the native release
+# so LazyVim does not need to fetch the CLI through Mason on first use.
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) TS_ARCH=x64; TS_SHA256=d74182fffbf441f247371ad6af77d99b10ac9f788d7e068e4b44992d9d6d7c26 ;; \
+      arm64) TS_ARCH=arm64; TS_SHA256=98a710e8ab9d502c50b02acd32d553c5fb5d00285cd458e5907af8a580c5a4ea ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    TS_URL="$(curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+      https://api.github.com/repos/tree-sitter/tree-sitter/releases/tags/v0.26.1 \
+      | jq -er --arg name "tree-sitter-linux-${TS_ARCH}.gz" '.assets[] | select(.name == $name) | .url')"; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+      -H 'Accept: application/octet-stream' -o /tmp/tree-sitter.gz "$TS_URL"; \
+    printf '%s  %s\n' "$TS_SHA256" /tmp/tree-sitter.gz | sha256sum -c -; \
+    gzip -dc /tmp/tree-sitter.gz > /usr/local/bin/tree-sitter; \
+    chmod 0755 /usr/local/bin/tree-sitter; \
+    rm /tmp/tree-sitter.gz; \
+    tree-sitter --version
 
 # --- Docker CLI (Docker-outside-of-Docker) -----------------------------------
 # CLI + compose/buildx plugins only: no dockerd runs in the container. The CLI
