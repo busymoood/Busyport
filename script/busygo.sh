@@ -213,7 +213,7 @@ case "$command" in
       logs) docker logs "$@" "$current_id" ;;
       shell)
         if (( $# == 0 )); then
-          set -- bash
+          set -- zsh
         fi
         exec_options=(-i)
         if [[ -t 0 && -t 1 ]]; then
