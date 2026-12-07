@@ -10,6 +10,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 # Default editor: nvim (used by lazygit, git, opencode…)
 ENV EDITOR=nvim VISUAL=nvim
 
+# Keep Git's global configuration in the devbox-home volume.
+ENV GIT_CONFIG_GLOBAL=/home/dev/.local/gitconfig
+
 # Docker CLI (Docker-outside-of-Docker): no daemon in the container, the CLI
 # talks to the host daemon through the bind-mounted /var/run/docker.sock.
 ENV DOCKER_HOST=unix:///var/run/docker.sock
