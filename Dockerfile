@@ -1,8 +1,9 @@
 # devbox — Portable development environment (terminal-first)
 # Multi-arch: linux/amd64 + linux/arm64
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8 SHELL=/usr/bin/zsh
 
 # Default editor: nvim (used by lazygit, git, opencode…)
 ENV EDITOR=nvim VISUAL=nvim
@@ -19,23 +20,6 @@ ENV DEVBOX_CONTAINER=1
 
 USER root
 
-# --- "dev" user --------------------------------------------------------------
-# The base image ships a default non-root account (UID 1000, home
-# /home/<account>). Rename it to `dev` (environment name, independent of any
-# editor): home /home/dev, dev group, renamed sudoers entry. `remoteUser` is set
-# by the devcontainer metadata label at the end of this file.
-RUN set -eux; \
-    old_user="$(getent passwd 1000 | cut -d: -f1)"; \
-    test -n "$old_user"; \
-    old_group="$(id -gn "$old_user")"; \
-    usermod -l dev -d /home/dev -m "$old_user"; \
-    groupmod -n dev "$old_group"; \
-    if [ -f "/etc/sudoers.d/${old_user}" ]; then \
-      mv "/etc/sudoers.d/${old_user}" /etc/sudoers.d/dev; \
-      sed -i "s/^${old_user}/dev/" /etc/sudoers.d/dev; \
-    fi; \
-    chown -R dev:dev /home/dev
-
 # --- Base system tools -------------------------------------------------------
 # clangd + clang-format are required by the NeoVim config:
 #   - neovim/lua/plugins/clangd.lua uses /usr/bin/clangd (mason = false,
@@ -43,9 +27,12 @@ RUN set -eux; \
 #   - neovim/lua/plugins/conform.lua formats C/C++ with clang-format.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    wget \
     git \
+    gnupg \
     zsh \
     tmux \
+    less \
     ripgrep \
     fd-find \
     fzf \
@@ -53,15 +40,29 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     clangd \
     clang-format \
     unzip \
+    xz-utils \
     openssh-client \
     socat \
     iproute2 \
+    netbase \
     ca-certificates \
     jq \
+    sudo \
   && rm -rf /var/lib/apt/lists/* \
   && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
   && clangd --version | head -1 \
   && clang-format --version
+
+# --- "dev" user --------------------------------------------------------------
+# Keep UID/GID 1000 for existing volumes. Ubuntu 24.04 reserves them for its
+# default `ubuntu` account, so remove it before creating `dev`.
+RUN set -eux; \
+    if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi; \
+    groupadd --gid 1000 dev; \
+    useradd --uid 1000 --gid dev --create-home --shell "$SHELL" dev; \
+    printf 'dev ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/dev; \
+    chmod 0440 /etc/sudoers.d/dev; \
+    visudo -c
 
 # --- Tree-sitter CLI ---------------------------------------------------------
 # nvim-treesitter needs this binary to build parsers. Install the native release
@@ -103,12 +104,12 @@ RUN set -eux; \
     docker compose version; \
     docker buildx version
 
-# --- Oh My Zsh plugins -------------------------------------------------------
-# The base image already ships Oh My Zsh in ~/.oh-my-zsh; the baked zshrc
-# enables these two plugins, which are absent from the base image.
+# --- Oh My Zsh + plugins -----------------------------------------------------
+# The baked zshrc loads Oh My Zsh from ~/.oh-my-zsh.
 RUN set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     OMZ=/home/dev/.oh-my-zsh; \
+    git clone --depth=1 https://github.com/ohmyzsh/ohmyzsh.git "$OMZ"; \
     test -f "$OMZ/oh-my-zsh.sh"; \
     for plugin in zsh-autosuggestions zsh-syntax-highlighting; do \
       dest="$OMZ/custom/plugins/${plugin}"; \
@@ -119,7 +120,7 @@ RUN set -eux; \
       done; \
       test -d "$dest"; \
     done; \
-    chown -R dev:dev "$OMZ/custom"
+    chown -R dev:dev "$OMZ"
 
 # --- TPM (tmux plugins: tpm + tmux-resurrect) --------------------------------
 # The baked tmux.conf ends with `run '~/.tmux/plugins/tpm/tpm'`.
@@ -154,7 +155,7 @@ COPY lazygit/           /opt/devbox-config/lazygit/
 RUN set -eux; \
     ln -sf /opt/devbox-config/zshrc     /home/dev/.zshrc; \
     ln -sf /opt/devbox-config/tmux.conf /home/dev/.tmux.conf; \
-    mkdir -p /home/dev/.config; \
+    install -d -o dev -g dev /home/dev/.config; \
     ln -sfn /opt/devbox-config/nvim      /home/dev/.config/nvim; \
     mkdir -p /home/dev/.config/lazygit; \
     ln -sf /opt/devbox-config/lazygit/config.yml /home/dev/.config/lazygit/config.yml; \
@@ -285,7 +286,7 @@ CMD ["zsh", "-l"]
 # merge it with the project's devcontainer.json. A consuming project therefore
 # only needs `{ "image": "ghcr.io/busymoood/docker-ide:main" }`.
 #
-#   remoteUser       dev (set here because the label below replaces the base one)
+#   remoteUser       dev
 #   mounts           state volumes + host Docker socket (root-equivalent on the
 #                    host: explicit, documented choice of the image)
 #   containerEnv     SSH_AUTH_SOCK expected by devbox-agent-relay
@@ -295,9 +296,6 @@ CMD ["zsh", "-l"]
 # Not expressible in a label: `image`, `name`, `workspaceMount`,
 # `workspaceFolder` (the workspace lands in the default /workspaces/<repo>).
 #
-# NB 1: this label REPLACES the one inherited from
-#   mcr.microsoft.com/devcontainers/base (common-utils, git, remoteUser=vscode):
-#   Dockerfile labels have no append semantics. Keep the JSON on a single line.
-# NB 2: kept last on purpose — editing the wire-up must not invalidate the apt,
-#   NeoVim, lazygit or OpenCode layers. CI asserts the label after pushing.
+# Keep the JSON on a single line and the label last so wire-up changes do not
+# invalidate the tool layers. CI checks the label after publishing.
 LABEL devcontainer.metadata='[{"remoteUser":"dev","mounts":["source=devbox-home,target=/home/dev/.local,type=volume","source=devbox-docker,target=/home/dev/.docker,type=volume","source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"],"containerEnv":{"SSH_AUTH_SOCK":"/tmp/ssh-agent.sock"},"postStartCommand":"devbox-agent-relay start; onstart --no-shell"}]'
