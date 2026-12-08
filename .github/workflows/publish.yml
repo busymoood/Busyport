@@ -5,6 +5,14 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      editor:
+        description: Editor variant to publish
+        type: choice
+        default: neovim
+        options:
+          - neovim
+          - helix
 
 env:
   REGISTRY: ghcr.io
@@ -16,6 +24,8 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    env:
+      EDITOR_TARGET: ${{ inputs.editor || 'neovim' }}
     permissions:
       contents: read
       packages: write
@@ -37,12 +47,13 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract metadata (tags, labels)
+        if: env.EDITOR_TARGET == 'neovim'
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
-            type=ref,event=branch
+            type=ref,event=branch,enable=${{ github.ref_name != 'helix' }}
             type=ref,event=tag
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -55,12 +66,13 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          target: ${{ env.EDITOR_TARGET }}
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
+          tags: ${{ env.EDITOR_TARGET == 'helix' && format('{0}:helix', env.IMAGE) || steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ env.EDITOR_TARGET }}
+          cache-to: type=gha,scope=${{ env.EDITOR_TARGET }},mode=max
 
       # The image is self-describing for Dev Containers: a broken/absent label
       # silently removes the state volumes, the Docker socket and the bootstrap

@@ -6,11 +6,11 @@
 #   2. SSH station: make sure github.com is known
 #   3. Check the forwarded SSH agent (wait for a relay started in parallel)
 #   4. Docker CLI: align the host socket's GID so `dev` can reach it
-#   5. Git: persistent global config, optional identity, and nvim as editor
+#   5. Git: persistent global config, optional identity, and editor setup
 #   6. Zsh as the default shell
 #   7. Start the session (zsh) when an interactive shell is requested
 #
-# NB: configs (zsh, tmux, NeoVim/LazyVim, lazygit) are baked into the image
+# NB: configs (zsh, tmux, editor, lazygit) are baked into the image
 # (/opt/devbox-config + symlinks in $HOME). No network clone at startup, even
 # without an SSH agent. The SSH relay is still useful for git on the workspace.
 #
@@ -28,6 +28,7 @@ set -euo pipefail
 
 NO_SHELL=0
 [[ "${1:-}" == "--no-shell" ]] && NO_SHELL=1
+DEVBOX_EDITOR="${DEVBOX_EDITOR:-nvim}"
 
 log()  { printf '\033[1;34m[devbox]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[devbox][warning]\033[0m %s\n' "$*" >&2; }
@@ -43,7 +44,7 @@ mkdir -p "$LOCAL_DIR"
 if [[ ! -w "$LOCAL_DIR" ]]; then
   log "Volume ${LOCAL_DIR} is not writable — fixing permissions…"
   sudo chown -R "$(id -u):$(id -g)" "$LOCAL_DIR" 2>/dev/null \
-    || warn "Could not make ${LOCAL_DIR} writable — nvim plugins unavailable."
+    || warn "Could not make ${LOCAL_DIR} writable — tool state may not persist."
 fi
 
 # Same issue for the Docker credentials volume (~/.docker), also created
@@ -60,7 +61,7 @@ fi
 # recreation): redirect them into the state volume.
 #   supermaven-nvim/sm-agent → binary + API key in ~/.supermaven/config.json
 SUPERMAVEN_DIR="${LOCAL_DIR}/share/supermaven"
-if [[ ! -L "${HOME}/.supermaven" ]]; then
+if [[ "$DEVBOX_EDITOR" == "nvim" && ! -L "${HOME}/.supermaven" ]]; then
   if [[ -e "${HOME}/.supermaven" ]]; then
     warn "${HOME}/.supermaven exists and is not a symlink — left as is (Supermaven key not persisted)."
   else
@@ -147,7 +148,8 @@ fi
 
 # ----------------------------------------------------------------------------
 # 5. Git: seed the persistent config once, then apply any supplied identity.
-# Lazygit's C/R commands use core.editor; its file editing uses os.editPreset.
+# Helix sets GIT_EDITOR in the image so it can share the global config.
+# Lazygit's file editing uses os.editPreset.
 # Keep booting if the config is read-only (for example, a single-file mount).
 # ----------------------------------------------------------------------------
 if [[ "${GIT_CONFIG_GLOBAL:-}" == "${LOCAL_DIR}/gitconfig" && ! -e "$GIT_CONFIG_GLOBAL" ]]; then
@@ -169,7 +171,9 @@ set_global_git_config() {
   fi
 }
 
-set_global_git_config core.editor nvim
+if [[ "$DEVBOX_EDITOR" == "nvim" ]]; then
+  set_global_git_config core.editor nvim
+fi
 set_global_git_config user.name "${GIT_USER_NAME:-}"
 set_global_git_config user.email "${GIT_USER_EMAIL:-}"
 
@@ -185,7 +189,7 @@ fi
 # ----------------------------------------------------------------------------
 # 7. Session
 # ----------------------------------------------------------------------------
-log "Environment ready (baked configs): zsh · tmux · nvim (LazyVim) · lazygit (nvim editor) · opencode · rg/fd/fzf · docker cli"
+log "Environment ready (baked configs): zsh · tmux · ${DEVBOX_EDITOR} · lazygit · opencode · rg/fd/fzf · docker cli"
 
 if [[ "$NO_SHELL" -eq 1 ]]; then
   exit 0

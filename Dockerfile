@@ -1,11 +1,8 @@
 # devbox — Portable development environment (terminal-first)
 # Multi-arch: linux/amd64 + linux/arm64
-FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04
+FROM mcr.microsoft.com/devcontainers/base:ubuntu-24.04 AS devbox-base
 
 ENV DEBIAN_FRONTEND=noninteractive
-
-# Default editor: nvim (used by lazygit, git, opencode…)
-ENV EDITOR=nvim VISUAL=nvim
 
 # Keep Git's global configuration in the devbox-home volume.
 ENV GIT_CONFIG_GLOBAL=/home/dev/.local/gitconfig
@@ -37,7 +34,7 @@ RUN set -eux; \
     chown -R dev:dev /home/dev
 
 # --- Base system tools -------------------------------------------------------
-# clangd + clang-format are required by the NeoVim config:
+# clangd + clang-format are used by both editors. For NeoVim:
 #   - neovim/lua/plugins/clangd.lua uses /usr/bin/clangd (mason = false,
 #     because Mason cannot install clangd on aarch64);
 #   - neovim/lua/plugins/conform.lua formats C/C++ with clang-format.
@@ -62,25 +59,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
   && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
   && clangd --version | head -1 \
   && clang-format --version
-
-# --- Tree-sitter CLI ---------------------------------------------------------
-# nvim-treesitter needs this binary to build parsers. Install the native release
-# so LazyVim does not need to fetch the CLI through Mason on first use.
-RUN set -eux; \
-    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
-    case "$(dpkg --print-architecture)" in \
-      amd64) TS_ARCH=x64; TS_SHA256=d74182fffbf441f247371ad6af77d99b10ac9f788d7e068e4b44992d9d6d7c26 ;; \
-      arm64) TS_ARCH=arm64; TS_SHA256=98a710e8ab9d502c50b02acd32d553c5fb5d00285cd458e5907af8a580c5a4ea ;; \
-      *) echo "unsupported architecture" >&2; exit 1 ;; \
-    esac; \
-    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-      -o /tmp/tree-sitter.gz \
-      "https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.1/tree-sitter-linux-${TS_ARCH}.gz"; \
-    printf '%s  %s\n' "$TS_SHA256" /tmp/tree-sitter.gz | sha256sum -c -; \
-    gzip -dc /tmp/tree-sitter.gz > /usr/local/bin/tree-sitter; \
-    chmod 0755 /usr/local/bin/tree-sitter; \
-    rm /tmp/tree-sitter.gz; \
-    tree-sitter --version
 
 # --- Docker CLI (Docker-outside-of-Docker) -----------------------------------
 # CLI + compose/buildx plugins only: no dockerd runs in the container. The CLI
@@ -140,52 +118,24 @@ RUN set -eux; \
     chown -R dev:dev /home/dev/.tmux
 
 # --- User configs baked into the image --------------------------------------
-# The content is versioned in this repository (zshrc/, neovim/, lazygit/): no
-# network clone at container startup. /opt/devbox-config stays in the image
+# The content is versioned in this repository: no network clone at container
+# startup. /opt/devbox-config stays in the image
 # layer and is not overwritten by the ~/.local volume; the symlinks live in
 # $HOME.
 COPY zshrc/zshrc        /opt/devbox-config/zshrc
 COPY zshrc/tmux.conf    /opt/devbox-config/tmux.conf
-COPY neovim/            /opt/devbox-config/nvim/
-COPY lazygit/           /opt/devbox-config/lazygit/
 
 # Configs are baked as-is: host-vs-image differences are guarded in zshrc by
 # $DEVBOX_CONTAINER, so no build-time patching of the source is needed.
 RUN set -eux; \
     ln -sf /opt/devbox-config/zshrc     /home/dev/.zshrc; \
     ln -sf /opt/devbox-config/tmux.conf /home/dev/.tmux.conf; \
-    mkdir -p /home/dev/.config; \
-    ln -sfn /opt/devbox-config/nvim      /home/dev/.config/nvim; \
-    mkdir -p /home/dev/.config/lazygit; \
+    install -d -o dev -g dev /home/dev/.config /home/dev/.config/lazygit; \
     ln -sf /opt/devbox-config/lazygit/config.yml /home/dev/.config/lazygit/config.yml; \
     chown -R dev:dev /opt/devbox-config
 
-# --- NeoVim (latest stable, official multi-arch binary) ---------------------
-# Assets: nvim-linux-x86_64.tar.gz / nvim-linux-arm64.tar.gz
-# NB: download via the GitHub API (assets/<id> + Accept: octet-stream) rather
-# than releases/latest/download — github.com redirects return intermittent
-# 504s (buildx CI, Docker Desktop proxy).
-RUN set -eux; \
-    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
-    case "$(dpkg --print-architecture)" in \
-      amd64)  NVIM_ARCH="x86_64" ;; \
-      arm64)  NVIM_ARCH="arm64"  ;; \
-      *) echo "unsupported architecture" >&2; exit 1 ;; \
-    esac; \
-    NVIM_ASSET="nvim-linux-${NVIM_ARCH}.tar.gz"; \
-    NVIM_URL="$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors \
-      "https://api.github.com/repos/neovim/neovim/releases/latest" \
-      | jq -r --arg n "${NVIM_ASSET}" '.assets[] | select(.name == $n) | .url')"; \
-    test -n "${NVIM_URL}"; \
-    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
-      -H 'Accept: application/octet-stream' -o /tmp/nvim.tar.gz "${NVIM_URL}"; \
-    tar -C /opt -xzf /tmp/nvim.tar.gz; \
-    mv "/opt/nvim-linux-${NVIM_ARCH}" /opt/nvim; \
-    ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim; \
-    rm /tmp/nvim.tar.gz
-
 # --- LazyGit (latest stable, official multi-arch binary) --------------------
-# Same remark as nvim: download via the GitHub API, not releases/latest.
+# Download via the GitHub API to avoid release redirect failures.
 RUN set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     LG_META="$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors \
@@ -224,20 +174,6 @@ RUN set -eux; \
     install /tmp/aichat /usr/local/bin/aichat; \
     rm /tmp/aichat /tmp/aichat.tar.gz; \
     aichat --version
-
-# --- French spell dictionaries -----------------------------------------------
-# NeoVim only ships English (en.utf-8.spl). Without fr.utf-8.spl, setting
-# `spelllang=fr` triggers a "Download spell file?" prompt at startup.
-# Vim publishes dictionaries on its official mirror (not on GitHub).
-RUN set -eux; \
-    SPELL_DIR=/opt/nvim/share/nvim/runtime/spell; \
-    mkdir -p "$SPELL_DIR"; \
-    for f in fr.utf-8.spl fr.utf-8.sug; do \
-      curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-        -o "${SPELL_DIR}/${f}" "https://ftp.nluug.nl/pub/vim/runtime/spell/${f}"; \
-      test -s "${SPELL_DIR}/${f}"; \
-    done; \
-    ls -l "$SPELL_DIR"
 
 # --- Bootstrap + SSH agent relay --------------------------------------------
 COPY onstart.sh /tmp/onstart.sh
@@ -298,6 +234,96 @@ CMD ["zsh", "-l"]
 # NB 1: this label REPLACES the one inherited from
 #   mcr.microsoft.com/devcontainers/base (common-utils, git, remoteUser=vscode):
 #   Dockerfile labels have no append semantics. Keep the JSON on a single line.
-# NB 2: kept last on purpose — editing the wire-up must not invalidate the apt,
-#   NeoVim, lazygit or OpenCode layers. CI asserts the label after pushing.
+# Both editor targets inherit this label. CI asserts it after pushing.
 LABEL devcontainer.metadata='[{"remoteUser":"dev","mounts":["source=devbox-home,target=/home/dev/.local,type=volume","source=devbox-docker,target=/home/dev/.docker,type=volume","source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"],"containerEnv":{"SSH_AUTH_SOCK":"/tmp/ssh-agent.sock"},"postStartCommand":"devbox-agent-relay start; onstart --no-shell"}]'
+
+# --- Helix (opt-in target, official multi-arch binary and runtime) -----------
+FROM devbox-base AS helix
+USER root
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends less xz-utils; \
+    rm -rf /var/lib/apt/lists/*; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) HX_ASSET_ID=274144380; HX_SHA256=3f08e63ecd388fff657ad39722f88bb03dcf326f1f2da2700d99e1dc40ab2e8b ;; \
+      arm64) HX_ASSET_ID=274144408; HX_SHA256=ce23fa8d395e633e3e54c052012f11965d91d8d5c2bfa659685f50430b4f8175 ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+      -H 'Accept: application/octet-stream' -o /tmp/helix.tar.xz \
+      "https://api.github.com/repos/helix-editor/helix/releases/assets/${HX_ASSET_ID}"; \
+    printf '%s  %s\n' "$HX_SHA256" /tmp/helix.tar.xz | sha256sum -c -; \
+    mkdir -p /opt/helix; \
+    tar -C /opt/helix --strip-components=1 -xf /tmp/helix.tar.xz; \
+    rm /tmp/helix.tar.xz; \
+    test -d /opt/helix/runtime/grammars; \
+    ln -s /opt/helix/hx /usr/local/bin/hx; \
+    hx --version
+
+COPY helix/ /opt/devbox-config/helix/
+COPY lazygit/helix.yml /opt/devbox-config/lazygit/config.yml
+RUN ln -s /opt/devbox-config/helix /home/dev/.config/helix
+
+# Override any core.editor=nvim in the shared Git config without rewriting it.
+ENV DEVBOX_EDITOR=hx EDITOR=hx VISUAL=hx GIT_EDITOR=hx HELIX_RUNTIME=/opt/helix/runtime
+USER dev
+
+# --- NeoVim / LazyVim (default target) ---------------------------------------
+FROM devbox-base AS neovim
+ENV DEVBOX_EDITOR=nvim EDITOR=nvim VISUAL=nvim
+USER root
+
+# nvim-treesitter needs the native CLI to build parsers independently of Mason.
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) TS_ARCH=x64; TS_SHA256=d74182fffbf441f247371ad6af77d99b10ac9f788d7e068e4b44992d9d6d7c26 ;; \
+      arm64) TS_ARCH=arm64; TS_SHA256=98a710e8ab9d502c50b02acd32d553c5fb5d00285cd458e5907af8a580c5a4ea ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+      -o /tmp/tree-sitter.gz \
+      "https://github.com/tree-sitter/tree-sitter/releases/download/v0.26.1/tree-sitter-linux-${TS_ARCH}.gz"; \
+    printf '%s  %s\n' "$TS_SHA256" /tmp/tree-sitter.gz | sha256sum -c -; \
+    gzip -dc /tmp/tree-sitter.gz > /usr/local/bin/tree-sitter; \
+    chmod 0755 /usr/local/bin/tree-sitter; \
+    rm /tmp/tree-sitter.gz; \
+    tree-sitter --version
+
+# Latest stable official binary. Use the GitHub API to avoid intermittent
+# 504s from releases/latest/download (buildx CI, Docker Desktop proxy).
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    case "$(dpkg --print-architecture)" in \
+      amd64)  NVIM_ARCH="x86_64" ;; \
+      arm64)  NVIM_ARCH="arm64"  ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    NVIM_ASSET="nvim-linux-${NVIM_ARCH}.tar.gz"; \
+    NVIM_URL="$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors \
+      "https://api.github.com/repos/neovim/neovim/releases/latest" \
+      | jq -r --arg n "${NVIM_ASSET}" '.assets[] | select(.name == $n) | .url')"; \
+    test -n "${NVIM_URL}"; \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
+      -H 'Accept: application/octet-stream' -o /tmp/nvim.tar.gz "${NVIM_URL}"; \
+    tar -C /opt -xzf /tmp/nvim.tar.gz; \
+    mv "/opt/nvim-linux-${NVIM_ARCH}" /opt/nvim; \
+    ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim; \
+    rm /tmp/nvim.tar.gz
+
+# Avoid a download prompt when spelllang includes French.
+RUN set -eux; \
+    SPELL_DIR=/opt/nvim/share/nvim/runtime/spell; \
+    mkdir -p "$SPELL_DIR"; \
+    for f in fr.utf-8.spl fr.utf-8.sug; do \
+      curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+        -o "${SPELL_DIR}/${f}" "https://ftp.nluug.nl/pub/vim/runtime/spell/${f}"; \
+      test -s "${SPELL_DIR}/${f}"; \
+    done; \
+    ls -l "$SPELL_DIR"
+
+COPY --chown=dev:dev neovim/ /opt/devbox-config/nvim/
+COPY --chown=dev:dev lazygit/config.yml /opt/devbox-config/lazygit/config.yml
+RUN ln -s /opt/devbox-config/nvim /home/dev/.config/nvim
+USER dev

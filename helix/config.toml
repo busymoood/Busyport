@@ -1,0 +1,8 @@
+[editor]
+auto-completion = false
+clipboard-provider = "termcode"
+
+[keys.insert]
+C-space = "completion"
+C-a = "goto_line_start"
+C-e = "goto_line_end_newline"

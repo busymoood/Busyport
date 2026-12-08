@@ -39,8 +39,12 @@ if [[ -z "${DEVBOX_CONTAINER:-}" && -S "$HOME/.bitwarden-ssh-agent.sock" ]]; the
   export SSH_AUTH_SOCK="$HOME/.bitwarden-ssh-agent.sock"
 fi
 
-export EDITOR=nvim
-export VISUAL="$EDITOR"
+if [[ -n "${DEVBOX_CONTAINER:-}" ]]; then
+  export EDITOR="${EDITOR:-${DEVBOX_EDITOR:-nvim}}"
+  export VISUAL="${VISUAL:-$EDITOR}"
+else
+  export EDITOR=nvim VISUAL=nvim
+fi
 ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
 
 # In the image, ~/.zshrc is a symlink into the image config layer: editing it
@@ -49,7 +53,11 @@ if [[ -n "${DEVBOX_CONTAINER:-}" ]]; then
   zshconfig() {
     print -u2 "Configs are baked into the image (/opt/devbox-config)."
     print -u2 "Edit zshrc/zshrc in the dotfiles-docker repo, commit, then rebuild/pull."
-    nvim -R /opt/devbox-config/zshrc
+    if [[ "${DEVBOX_EDITOR:-nvim}" == "nvim" ]]; then
+      nvim -R /opt/devbox-config/zshrc
+    else
+      less /opt/devbox-config/zshrc
+    fi
   }
 elif [[ -w "$HOME/.zshrc" ]]; then
   alias zshconfig="nvim ~/.zshrc"

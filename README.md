@@ -78,6 +78,38 @@ docker exec -it <container-name> zsh                    # enter the container
 state volumes, checks the SSH agent, aligns the Docker socket GID and sets the
 git editor. Configs are already present in the image.
 
+### Try the Helix variant
+
+The experimental Helix variant has the same devcontainer metadata and volumes,
+with `hx` as the editor for Git and Lazygit. To publish it for both `amd64` and
+`arm64`, run the **publish** workflow manually from a ref containing the variant
+and select `helix` in the `editor` input. It publishes only the `:helix` tag.
+
+Once published, use this image and recreate the dev container:
+
+```json
+{ "image": "ghcr.io/busymoood/docker-ide:helix" }
+```
+
+For a local test before publishing:
+
+```sh
+docker build --target helix -t devbox:helix .
+docker run --rm -it -v "$PWD:/workspace" -w /workspace devbox:helix
+```
+
+- In `hx`, use `Space f` to find files, `Space /` to search the project and
+  `Ctrl+Space` (or `Ctrl+x`) for completion on demand. C and C++ use the bundled
+  `clangd` and `clang-format`; check setup with `hx --health c`.
+- In `lazygit`, `e` opens a file in Helix, and `C` and `R` open the commit
+  message in Helix. `:wq` returns to Lazygit. Use a separate tmux pane for a
+  terminal or Lazygit (`Ctrl+b`, then `"` or `%` with the default prefix).
+- Use Helix's search and Lazygit's diffs for navigation and review. Grug Far,
+  Diffview, Overseer and the Neovim AI integrations are specific to the
+  LazyVim image. `aichat` is still available from the shell.
+
+Switch back by restoring your previous image tag and recreating the container.
+
 ## Optional: AI API keys with `.ai.env`
 
 **This repository's dev container** reads `.ai.env` from the repository root.
