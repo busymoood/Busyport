@@ -36,8 +36,8 @@ export DEVBOX_ENV_FILE="$HOME/.config/devbox/.ai.env"
 ```
 
 The first `start` uses `ghcr.io/busymoood/docker-ide:latest` and pulls it if
-it isn't already available locally. `shell` opens Bash in `/workspace`;
-use `shell zsh` to open Zsh instead. The environment file must be readable
+it isn't already available locally. `shell` opens Zsh in `/workspace`;
+use `shell bash` to open Bash instead. The environment file must be readable
 when the container is created. It can be empty, or contain
 [API keys](../README.md#optional-ai-api-keys-with-aienv) and
 [Git identity settings](../README.md#optional-git-identity-with-aienv).
@@ -59,7 +59,7 @@ The table lists arguments to `"$HOME/.local/bin/busygo"`.
 | --- | --- |
 | `start`, `stop`, `restart` | Start, stop, or restart the container. `restart` keeps its existing settings. |
 | `status` | Show the container's image and status. |
-| `shell [command]` | Open Bash or run a command with its arguments in `/workspace`. |
+| `shell [command]` | Open Zsh or run a command with its arguments in `/workspace`. |
 | `logs -f --tail 100` | Follow the logs, starting with the last 100 lines. |
 | `update` | Pull the current tag and replace the container if the image changed. |
 | `switch TAG` | Pull and switch to another image tag, such as `latest`. |
