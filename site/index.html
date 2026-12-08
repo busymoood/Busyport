@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Download BusyGo to run your Busyport development environment on a Linux VPS or 64-bit Raspberry Pi.">
+  <meta name="theme-color" content="#130a15">
+  <title>Busyport — Your devbox over SSH</title>
+  <link rel="icon" href="./logo.png" type="image/png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#contenu">Skip to content</a>
+  <header class="site-header frame">
+    <a class="brand" href="./"><img src="./logo.png" width="32" height="32" alt=""> Busyport</a>
+    <nav aria-label="Main navigation">
+      <a href="#demarrage">Quickstart</a>
+      <a href="https://github.com/busymoood/Busyport">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="frame" id="contenu">
+    <section class="hero" aria-labelledby="headline">
+      <div class="hero-copy">
+        <p class="platform"><span class="signal" aria-hidden="true"></span> Docker devbox for Linux</p>
+        <h1 id="headline">Your devbox.<br>Just SSH in.</h1>
+        <p class="hero-description">Turn a Linux VPS or a 64-bit Raspberry Pi into a development workstation. Neovim, tmux, zsh, and OpenCode come preinstalled.</p>
+        <a class="primary-link" href="#telechargement">Download BusyGo <span aria-hidden="true">↓</span></a>
+      </div>
+
+      <div class="showcase" aria-hidden="true">
+        <svg class="hex-grid" viewBox="0 0 420 340" fill="none">
+          <path d="M210 8 362 92v160l-152 84-152-84V92Z"/>
+          <path d="M210 29 343 103v138l-133 74-133-74V103Z"/>
+          <path d="M210 51 324 114v116l-114 63-114-63V114Z"/>
+        </svg>
+        <img class="hero-logo" src="./logo.png" width="250" height="250" alt="">
+        <div class="terminal">
+          <div class="terminal-bar">
+            <span class="terminal-lights"><i></i><i></i><i></i></span>
+            <span>busyport / SSH session</span>
+          </div>
+          <div class="terminal-body">
+            <div class="demo-line"><span>$</span> bash busygo.sh start</div>
+            <div class="demo-line"><span>$</span> bash busygo.sh shell</div>
+            <div class="demo-line">dev@devbox<span>:/workspace$</span> <i class="cursor"></i></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="download" id="telechargement" aria-labelledby="download-title">
+      <h2 id="download-title">Download BusyGo on your server.</h2>
+      <p>Connect over SSH and run this command in the directory where you want to save the script.</p>
+      <div class="command-panel">
+        <span class="prompt" aria-hidden="true">$</span>
+        <pre><code id="download-command">curl -fL https://busymoood.github.io/Busyport/busygo.sh -o busygo.sh</code></pre>
+        <button id="copy-command" type="button" hidden>Copy command</button>
+      </div>
+      <p class="prerequisites">Requirements: 64-bit Linux (amd64 or arm64), curl, Bash, flock, and access to Docker without sudo.</p>
+      <p id="copy-status" role="status"></p>
+    </section>
+
+    <section class="quickstart" id="demarrage" aria-labelledby="quickstart-title">
+      <h2 id="quickstart-title">Get your devbox running.</h2>
+      <ol class="steps" role="list">
+        <li>
+          <span class="step-number" aria-hidden="true">01</span>
+          <h3>Check the script</h3>
+          <p>List the available commands.</p>
+          <code>bash busygo.sh help</code>
+        </li>
+        <li>
+          <span class="step-number" aria-hidden="true">02</span>
+          <h3>Start the devbox</h3>
+          <p>Follow the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md#start-the-devbox">setup guide</a> before starting it for the first time.</p>
+          <code>bash busygo.sh start</code>
+        </li>
+        <li>
+          <span class="step-number" aria-hidden="true">03</span>
+          <h3>Open a shell</h3>
+          <p>Jump straight into your workspace.</p>
+          <code>bash busygo.sh shell</code>
+        </li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="site-footer frame">
+    <span>Busyport · A portable development environment</span>
+    <a href="https://github.com/busymoood/Busyport">View source <span aria-hidden="true">↗</span></a>
+  </footer>
+  <script>
+    const copyButton = document.querySelector('#copy-command');
+    const command = document.querySelector('#download-command');
+    const copyStatus = document.querySelector('#copy-status');
+
+    if (navigator.clipboard?.writeText) {
+      copyButton.hidden = false;
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(command.textContent);
+          copyStatus.textContent = 'Command copied.';
+        } catch {
+          copyStatus.textContent = 'Select the command and copy it manually.';
+        }
+      });
+    }
+  </script>
+</body>
+</html>
