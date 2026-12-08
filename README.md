@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/img/logo.png" width="250" alt="logo">
+<img src="assets/img/logo.png?v=2" width="250" alt="logo">
 
 # Busyport | IDE
 
