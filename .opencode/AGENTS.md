@@ -95,10 +95,9 @@ Rules:
   this label, never in the README snippets. A project's `devcontainer.json` only
   lists what cannot be tagged: `image`, `name`, `workspaceMount`,
   `workspaceFolder`.
-- The label **replaces** the one inherited from
-  `mcr.microsoft.com/devcontainers/base` (`common-utils`, `git`,
-  `remoteUser=vscode`). Dockerfile labels have no append semantics: keep the
-  whole JSON on one line and re-apply needed entries by hand.
+- The official `ubuntu:24.04` base provides no Dev Containers metadata. The
+  Dockerfile defines the full label on one line and installs its own `dev`
+  user (UID/GID 1000), `sudo` and Oh My Zsh.
 - The host Docker socket bind is part of the label. Docker refuses a bind whose
   source does not exist, so a dev container from this image requires
   `/var/run/docker.sock`; and since merges only add mounts, a project cannot opt
