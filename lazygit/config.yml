@@ -10,3 +10,7 @@ os:
   #   - Neovim :terminal / floating terminal ($NVIM set): the file opens in
   #     the parent Neovim instance (--server "$NVIM" --remote-tab)
   editPreset: nvim-remote
+  # Send clipboard writes to the host terminal, including over SSH.
+  # NeoVim's terminal and tmux (with set-clipboard on) can relay OSC 52.
+  copyToClipboardCmd: >-
+    printf '\033]52;c;%s\a' "$(printf '%s' {{text}} | base64 | tr -d '\n')" > /dev/tty
