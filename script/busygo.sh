@@ -10,27 +10,53 @@ container_filter="name=^/${name}$"
 
 usage() {
   cat <<'EOF'
-Usage: ./busygo.sh [command]
+BusyGo — Run the Busyport devbox on a Linux host.
 
-  start            Start devbox (default command). Use latest when creating it
-                   for the first time.
-  stop             Stop devbox.
-  restart          Restart the existing container.
-  status           Show the container's image and status.
-  shell [command]  Open Bash in /workspace or run a command with its arguments.
-  logs [options]   Show Docker logs (e.g. logs -f --tail 100).
-  update           Pull the active tag and replace devbox if the image has changed.
-  switch TAG       Pull and use a different tag (e.g. switch dev-jfi).
-  recreate         Recreate devbox with its current image to reload the environment
-                   file and remount the current session's SSH agent socket.
-  help             Show this help.
+Usage: bash busygo.sh [COMMAND [ARGS...]]
 
-If no container exists, update uses latest and switch uses the requested tag.
-Replacing devbox starts the new container and preserves data in volumes and
-mounted directories. Changes outside these mounts are lost.
-Configure host paths with DEVBOX_WORKSPACE, DEVBOX_HOST_HOME, and DEVBOX_ENV_FILE.
-SSH agent forwarding is enabled if SSH_AUTH_SOCK points to an accessible socket
-when the container is created.
+Manage the devbox:
+  start                      Start the container, or create it from :latest.
+                             This is the default when no command is given.
+  stop                       Stop the container.
+  restart                    Restart it with the same settings.
+  status                     Show the container's image and status.
+  shell [COMMAND [ARGS...]]  Open Zsh in /workspace, or run the given command.
+  logs [OPTIONS]             Show Docker logs (example: logs -f --tail 100).
+  help, -h, --help           Show this help.
+
+Manage the image and configuration:
+  update                     Pull the current tag and replace the container if
+                             the image changed. Uses :latest on a fresh setup.
+  switch TAG                 Pull and switch to TAG (example: switch dev-jfi).
+  recreate                   Replace the container using the same image to
+                             apply new settings or refresh SSH agent forwarding.
+
+First run:
+  On your Linux host, make sure Docker works without sudo and flock is
+  installed (from util-linux). The environment file must be readable when
+  the container is created; it can be empty.
+
+    mkdir -p "$HOME/.config/devbox" "$HOME/devbox/workspaces"
+    touch "$HOME/.config/devbox/.ai.env"
+    chmod 600 "$HOME/.config/devbox/.ai.env"
+
+    export DEVBOX_WORKSPACE="$HOME/devbox/workspaces"
+    export DEVBOX_HOST_HOME="$HOME"
+    export DEVBOX_ENV_FILE="$HOME/.config/devbox/.ai.env"
+
+    bash busygo.sh start
+    bash busygo.sh shell
+
+  DEVBOX_WORKSPACE is mounted at /workspace. DEVBOX_HOST_HOME is mounted
+  read-write at /host-home. DEVBOX_ENV_FILE supplies environment variables.
+  Add the export lines to your host shell's startup file to reuse these paths
+  in future sessions.
+
+  If SSH_AUTH_SOCK points to an accessible socket when the container is
+  created, BusyGo forwards your SSH agent.
+
+  When BusyGo replaces the container, data in volumes and bind-mounted
+  directories is kept. Changes elsewhere in the container are lost.
 EOF
 }
 
