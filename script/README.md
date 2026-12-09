@@ -29,7 +29,27 @@ chmod 600 "$HOME/.config/devbox/.ai.env"
 export DEVBOX_WORKSPACE="$HOME/devbox/workspaces"
 export DEVBOX_HOST_HOME="$HOME"
 export DEVBOX_ENV_FILE="$HOME/.config/devbox/.ai.env"
+```
 
+Before running `start`, you can edit `~/.config/devbox/.ai.env` on the host
+to set your [Git commit identity](../README.md#optional-git-identity-with-aienv)
+and pass [AI provider API keys](../README.md#optional-ai-api-keys-with-aienv)
+into the container. Every setting is optional, so the file can be empty.
+
+```bash
+GIT_USER_NAME=Your_Name
+GIT_USER_EMAIL=you@example.com
+
+# DeepSeek key for the bundled AIChat and GitcommitAI commands
+DEEPSEEK_API_KEY=your-deepseek-key
+
+# Example of another provider key, for tools configured to use OpenAI
+OPENAI_API_KEY=your-openai-key
+```
+
+Then you can start the devbox and open a shell:
+
+```bash
 "$HOME/.local/bin/busygo" start
 "$HOME/.local/bin/busygo" status
 "$HOME/.local/bin/busygo" shell
@@ -38,9 +58,8 @@ export DEVBOX_ENV_FILE="$HOME/.config/devbox/.ai.env"
 The first `start` uses `ghcr.io/busymoood/docker-ide:latest` and pulls it if
 it isn't already available locally. `shell` opens Zsh in `/workspace`;
 use `shell bash` to open Bash instead. The environment file must be readable
-when the container is created. It can be empty, or contain
-[API keys](../README.md#optional-ai-api-keys-with-aienv) and
-[Git identity settings](../README.md#optional-git-identity-with-aienv).
+when the container is created. If you edit it later, run
+`"$HOME/.local/bin/busygo" recreate` to load the new values.
 
 Add the three `export` lines to your host shell's startup file to reuse the
 same paths in future sessions, especially when replacing the container.
