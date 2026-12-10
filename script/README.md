@@ -45,6 +45,11 @@ DEEPSEEK_API_KEY=your-deepseek-key
 
 # Example of another provider key, for tools configured to use OpenAI
 OPENAI_API_KEY=your-openai-key
+
+# Note taking application path (obsidian)
+# This obsidian vault path must be accessible through the
+# devbox container and so, moutned in the workspace
+OBSIDIAN_VAULT_PATH=/host-home/obsidian-vault
 ```
 
 Then you can start the devbox and open a shell:

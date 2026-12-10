@@ -146,6 +146,21 @@ Recreate the container to load changes to `.ai.env`. To check the saved values
 from inside the container, run `git config --global user.name` and
 `git config --global user.email`.
 
+## Optional: Obsidian vault with `.ai.env`
+
+In this repository's `.ai.env`, set the absolute path to the vault **on the
+Docker host**, without quotes.
+
+The launcher binds the folder to `/home/dev/obsidian-vault`, the default path
+for `obsidian.nvim`. In Neovim, use `:Obsidian quick_switch` to open a note.
+If `OBSIDIAN_VAULT_PATH` is already set in `.ai.env`, remove it or set it to
+`/home/dev/obsidian-vault`.
+
+The mount is optional. For an existing container, run
+`bash .devcontainer/up.sh --remove-existing-container` after adding, changing,
+or removing the setting. The folder must also be accessible to Docker Desktop
+if you use it.
+
 ## VPS / Raspberry Pi
 
 On any SSH host (VPS, RPi 4/5 **64-bit**), the image runs as a long-lived container that you enter with `docker exec`. The image is multi-arch (amd64 + arm64), so the **same tag** works everywhere — verify with `docker image inspect ... --format '{{.Architecture}}'`.
