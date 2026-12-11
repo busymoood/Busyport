@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "doxygen",
+      "label": "Generate Doxygen",
+      "role": "busyport-doxygen",
+      "context": "current_function",
+      "filetypes": ["c", "cpp"],
+      "output": "insert_before",
+      "validation": "doxygen"
+    },
+    {
+      "id": "rustdoc",
+      "label": "Generate Rustdoc",
+      "role": "busyport-rustdoc",
+      "context": "current_function",
+      "filetypes": ["rust"],
+      "output": "insert_before",
+      "validation": "rustdoc"
+    },
+    {
+      "id": "changelog",
+      "label": "Generate changelog",
+      "role": "busyport-release-notes",
+      "context": "git_commit_range",
+      "output": "new_buffer",
+      "timeout_seconds": 120
+    },
+    {
+      "id": "explain",
+      "label": "Explain code",
+      "role": "busyport-explain",
+      "context": "selection_or_function",
+      "output": "new_buffer"
+    },
+    {
+      "id": "commit",
+      "label": "Generate commit message",
+      "role": "gitcommit",
+      "context": "git_staged_diff",
+      "output": "stdout"
+    }
+  ]
+}

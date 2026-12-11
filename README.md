@@ -120,8 +120,10 @@ Both methods make the keys available inside the container, including in
 The keys stay out of the image, but anyone with access to `docker inspect` on
 the container can read them.
 
-- **AIChat, GitcommitAI and changelog rewrites** use `DEEPSEEK_API_KEY` with
-  the bundled configuration. See the [AIChat guide](aichat/README.md).
+- **AIChat, Busyport AI Actions, GitcommitAI and changelog rewrites** use
+  `DEEPSEEK_API_KEY` with the bundled configuration. See the
+  [AI Actions guide](aichat/README.md) for the `busyport-ai` CLI and
+  Neovim's `<leader>aa` picker.
 - **OpenCode V2** can use the provider variables from the container environment
   when launched with `opencode --standalone`. If you use the shared service,
   see [OpenCode's environment setup](https://opencode.ai/docs/cli/providers#environment).

@@ -1,0 +1,406 @@
+#!/usr/bin/env python3
+"""Run Busyport's built-in AI actions without an editor."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import textwrap
+from contextlib import contextmanager
+
+
+ROOT = Path(__file__).resolve().parent
+ROLES = ROOT.parent / "aichat" / "roles"
+CODE_CONTEXTS = {"current_function", "selection_or_function"}
+GIT_CONTEXTS = {"git_commit_range", "git_staged_diff"}
+OUTPUTS = {"insert_before", "new_buffer", "stdout"}
+VALIDATORS = {"doxygen", "rustdoc", "text"}
+TOKEN = re.compile(r"[a-z][a-z0-9_-]*")
+DEFAULT_LIMIT = 128 * 1024
+
+
+class ActionError(Exception):
+    pass
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ActionError(f"Duplicate registry field: {key}")
+        result[key] = value
+    return result
+
+
+def token(value):
+    return isinstance(value, str) and TOKEN.fullmatch(value) is not None
+
+
+def load_actions():
+    try:
+        registry = json.loads((ROOT / "actions.json").read_text(), object_pairs_hook=unique_fields)
+    except (OSError, ValueError) as error:
+        raise ActionError(f"Cannot read the action registry: {error}") from None
+    if (
+        not isinstance(registry, dict)
+        or registry.keys() != {"version", "actions"}
+        or type(registry["version"]) is not int
+        or registry["version"] != 1
+        or not isinstance(registry["actions"], list)
+    ):
+        raise ActionError("Invalid action registry: expected version 1 and an action list.")
+
+    actions = {}
+    required = {"id", "label", "role", "context", "output"}
+    optional = {"filetypes", "validation", "timeout_seconds"}
+    for entry in registry["actions"]:
+        if not isinstance(entry, dict) or not required <= entry.keys() <= required | optional:
+            raise ActionError("Invalid fields in an action registry entry.")
+        action_id = entry["id"]
+        if not token(action_id) or action_id in actions:
+            raise ActionError("The registry contains an invalid or duplicate action ID.")
+        action = {"timeout_seconds": 90, "validation": "text", **entry}
+        label, role, context, output = (action[key] for key in ("label", "role", "context", "output"))
+        validation, timeout = action["validation"], action["timeout_seconds"]
+        filetypes = action.get("filetypes", [])
+        if not isinstance(label, str) or not label.strip():
+            raise ActionError(f"{action_id}: invalid action label.")
+        if not token(role) or not (ROLES / f"{role}.md").is_file():
+            raise ActionError(f"{action_id}: missing or invalid bundled role.")
+        if not token(context) or context not in CODE_CONTEXTS | GIT_CONTEXTS:
+            raise ActionError(f"{action_id}: unknown context.")
+        if not token(output) or output not in OUTPUTS:
+            raise ActionError(f"{action_id}: unknown output.")
+        if not token(validation) or validation not in VALIDATORS:
+            raise ActionError(f"{action_id}: unknown validation.")
+        if output == "insert_before" and (context != "current_function" or validation == "text"):
+            raise ActionError(f"{action_id}: insertion requires a function and a comment validator.")
+        if not isinstance(filetypes, list) or not all(token(item) for item in filetypes):
+            raise ActionError(f"{action_id}: invalid filetypes.")
+        if type(timeout) is not int or timeout <= 0:
+            raise ActionError(f"{action_id}: invalid timeout.")
+        actions[action_id] = action
+    return actions
+
+
+def executable(name):
+    # Resolve tools from explicitly configured directories, never from a
+    # workspace via an empty or relative PATH entry.
+    search_path = os.pathsep.join(part for part in os.get_exec_path() if os.path.isabs(part))
+    path = shutil.which(name, path=search_path)
+    if path is None:
+        raise ActionError(f"{name} is not installed or is not on PATH.")
+    return os.path.abspath(path)
+
+
+@contextmanager
+def child(args, **options):
+    with subprocess.Popen(args, start_new_session=True, **options) as process:
+        try:
+            yield process
+        except BaseException:
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
+
+
+@contextmanager
+def deadline(seconds):
+    def timed_out(_signum, _frame):
+        raise ActionError(f"AI action timed out after {seconds} seconds.")
+
+    previous = signal.signal(signal.SIGALRM, timed_out)
+    signal.setitimer(signal.ITIMER_REAL, seconds)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+
+
+def limited_read(stream, limit):
+    data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ActionError(f"Context exceeds the {limit}-byte limit. Select less code or a smaller Git range.")
+    return data
+
+
+def git(cwd, args, limit=DEFAULT_LIMIT, allow_failure=False):
+    command = [executable("git"), "--no-pager", "-c", "core.fsmonitor=false", *args]
+    with child(command, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+               stderr=subprocess.DEVNULL) as process:
+        data = limited_read(process.stdout, limit)
+        if process.wait():
+            if allow_failure:
+                return None
+            raise ActionError("Git could not collect the requested context.")
+        return data
+
+
+def git_repository(cwd):
+    if git(cwd, ["rev-parse", "--git-dir"], allow_failure=True) is None:
+        raise ActionError("The selected directory is not a Git repository.")
+
+
+def suggest_range(cwd):
+    git_repository(cwd)
+    tag = git(cwd, ["describe", "--tags", "--abbrev=0"], allow_failure=True)
+    try:
+        return tag.decode("utf-8").removesuffix("\n") + "..HEAD" if tag else None
+    except UnicodeError:
+        raise ActionError("The nearest Git tag is not valid UTF-8. Specify a range explicitly.") from None
+
+
+def collect_git(args, context, limit):
+    if context == "git_staged_diff":
+        git_repository(args.cwd)
+        data = git(args.cwd, [
+            "diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color",
+            "--no-relative", "--submodule=short", "--ignore-submodules=dirty", "--",
+        ], limit)
+        if not data.strip():
+            raise ActionError("The staged diff is empty. Stage changes first.")
+        return data
+
+    git_range = args.range if args.range is not None else suggest_range(args.cwd)
+    if git_range is None:
+        raise ActionError("No accessible tag. Specify a range, for example --range v1.2.0..HEAD.")
+    refs = git_range.split("..")
+    if len(refs) != 2 or not all(ref and not ref.startswith(("-", ".")) for ref in refs):
+        raise ActionError("Expected a Git range in the form FROM..TO.")
+    commits = [
+        git(args.cwd, ["rev-parse", "--verify", "--end-of-options", ref + "^{commit}"], allow_failure=True)
+        for ref in refs
+    ]
+    if any(commit is None for commit in commits):
+        raise ActionError("The Git range contains an invalid commit reference.")
+    resolved_range = "..".join(commit.decode("ascii").strip() for commit in commits)
+    options = [
+        "log", "--no-color", "--no-notes", "--no-show-signature", "--no-decorate",
+        "--pretty=format:Commit: %h%nTitle: %s%nDescription:%n%b%n---%n",
+    ]
+    if not args.include_merges:
+        options.append("--no-merges")
+    if args.stat:
+        options.append("--stat")
+    data = git(args.cwd, [*options, resolved_range, "--"], limit)
+    if not data.strip():
+        raise ActionError("The Git range contains no matching commits.")
+    return data
+
+
+def aichat_config_dir(home, env):
+    default = home / ("Library/Application Support" if sys.platform == "darwin" else ".config")
+    config_home = Path(env.get("XDG_CONFIG_HOME", default))
+    return home / Path(env.get("AICHAT_CONFIG_DIR", config_home / "aichat"))
+
+
+def aichat_environment():
+    env = os.environ.copy()
+    home = Path.home()
+    env_file = home / Path(env.get("AICHAT_ENV_FILE", aichat_config_dir(home, env) / ".env"))
+    # AIChat's dotenv file takes precedence over inherited variables. Read it
+    # once so we can apply the mandatory per-request settings after that merge.
+    try:
+        for line in env_file.read_text(encoding="utf-8").split("\n"):
+            key, separator, value = line.strip().partition("=")
+            key = key.strip()
+            if separator and key and not key.startswith("#") and "\0" not in line:
+                env[key] = value.strip()
+    except FileNotFoundError:
+        pass
+    except (OSError, UnicodeError):
+        raise ActionError("Cannot read the AIChat environment file.") from None
+    env.update(
+        AICHAT_ENV_FILE=os.devnull,
+        AICHAT_FUNCTION_CALLING="false",
+        AICHAT_FUNCTIONS_DIR=os.devnull,
+        AICHAT_CMD_PRELUDE="",
+        AICHAT_SAVE="false",
+        AICHAT_SAVE_SESSION="false",
+        AICHAT_LOG_LEVEL="off",
+        AICHAT_DRY_RUN="false",
+    )
+    return home, env
+
+
+def role_location(home, env, role):
+    if role == "gitcommit":
+        config_dir = aichat_config_dir(home, env)
+        roles_dir = home / Path(env.get("AICHAT_ROLES_DIR", config_dir / "roles"))
+        if (roles_dir / "gitcommit.md").is_file():
+            return roles_dir
+    return ROLES
+
+
+def generate(role, context):
+    binary = executable("aichat")
+    home, env = aichat_environment()
+    env["AICHAT_ROLES_DIR"] = str(role_location(home, env, role))
+    with child([binary, "-r", role, "-S"], cwd=home, env=env, stdin=subprocess.PIPE,
+               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as process:
+        output, error = process.communicate(context)
+        if process.returncode:
+            detail = error.lower()
+            if any(word in detail for word in (b"api key", b"api_key", b"unauthorized", b"credential", b"401")):
+                raise ActionError("AIChat authentication failed. Check the configured provider and credentials.")
+            if any(word in detail for word in (b"config", b"unknown role", b"no available model")):
+                raise ActionError("AIChat configuration failed. Check the model, configuration and role.")
+            raise ActionError(f"AIChat failed (exit {process.returncode}). Check your model and provider.")
+    try:
+        return output.decode("utf-8")
+    except UnicodeError:
+        raise ActionError("AIChat returned invalid UTF-8.") from None
+
+
+def validated_output(output, validation):
+    # Trim only outer whitespace; keep the contents of the response intact.
+    output = output.replace("\r\n", "\n")
+    if validation != "text":
+        output = textwrap.dedent(output)
+    output = output.strip(" \t\n")
+    if not output:
+        raise ActionError("AIChat returned an empty result.")
+    if any((ord(char) < 32 and char not in "\t\n") or ord(char) == 127 for char in output):
+        raise ActionError("AIChat returned unsupported control characters.")
+    if validation == "doxygen":
+        # Reject C/C++ line splices, including the legacy trigraph form.
+        if not (
+            output.startswith("/**")
+            and output.find("*/", 2) == len(output) - 2
+            and not re.search(r"(?:\\|\?\?/)[ \t]*\n", output)
+        ):
+            raise ActionError("AIChat must return exactly one Doxygen block without code or line splices.")
+    if validation == "rustdoc" and any(
+        not re.match(r"[ \t]*///(?!/)", line) for line in output.split("\n")
+    ):
+        raise ActionError("AIChat must return only Rustdoc /// comment lines.")
+    return output
+
+
+def positive_int(value):
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected a positive integer") from None
+    if number <= 0:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return number
+
+
+def configured_int(name, override, default):
+    if override is not None:
+        return override
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    try:
+        return positive_int(value)
+    except argparse.ArgumentTypeError:
+        raise ActionError(f"{name} must be a positive integer.") from None
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    listing = commands.add_parser("list", help="list available actions")
+    listing.add_argument("--json", action="store_true")
+    commands.add_parser("doctor", help="check the installation without contacting a provider")
+    suggest = commands.add_parser("suggest-range", help="print the nearest reachable tag range, if any")
+    suggest.add_argument("--cwd", type=Path)
+    run = commands.add_parser("run", help="generate a result")
+    run.add_argument("id")
+    run.add_argument("--cwd", type=Path)
+    run.add_argument("--range")
+    run.add_argument("--stat", action="store_true")
+    run.add_argument("--include-merges", action="store_true")
+    run.add_argument("--timeout", type=positive_int, metavar="SECONDS")
+    run.add_argument("--max-input-bytes", type=positive_int, metavar="BYTES")
+    return parser.parse_args()
+
+
+def doctor(actions):
+    failures = []
+    for name in ("git", "aichat"):
+        try:
+            print(f"{name}: {executable(name)}")
+        except ActionError as error:
+            failures.append(str(error))
+    home, env = aichat_environment()
+    for action in actions.values():
+        role = action["role"]
+        print(f"{role}: {'bundled' if role_location(home, env, role) == ROLES else 'user role'}")
+    if failures:
+        raise ActionError(" ".join(failures))
+
+
+def main():
+    args = parse_args()
+    disabled = os.environ.get("BUSYPORT_AI_DISABLED", "").lower() in {"1", "true", "yes", "on"}
+    if disabled and args.command != "doctor":
+        raise ActionError("AI Actions are disabled (BUSYPORT_AI_DISABLED).")
+    actions = load_actions()
+    if args.command == "doctor":
+        print(f"AI Actions: {'disabled' if disabled else 'enabled'}")
+        doctor(actions)
+        return
+    if args.command == "list":
+        if args.json:
+            print(json.dumps(list(actions.values())))
+        else:
+            for action_id, action in actions.items():
+                print(f"{action_id:12} {action['label']}")
+        return
+    if args.command == "suggest-range":
+        with deadline(4):
+            suggestion = suggest_range(args.cwd)
+        if suggestion:
+            print(suggestion)
+        return
+
+    action = actions.get(args.id)
+    if action is None:
+        raise ActionError("Unknown action. Use busyport-ai list.")
+    context_type = action["context"]
+    if context_type != "git_commit_range" and (args.range is not None or args.stat or args.include_merges):
+        raise ActionError("--range, --stat and --include-merges require a Git commit range action.")
+    limit = configured_int("BUSYPORT_AI_MAX_INPUT_BYTES", args.max_input_bytes, DEFAULT_LIMIT)
+    timeout = configured_int("BUSYPORT_AI_TIMEOUT_SECONDS", args.timeout, action["timeout_seconds"])
+    with deadline(timeout):
+        if context_type in GIT_CONTEXTS:
+            context = collect_git(args, context_type, limit)
+        else:
+            if sys.stdin.isatty():
+                raise ActionError("No source context. Pipe a function or selection to stdin.")
+            context = limited_read(sys.stdin.buffer, limit)
+        try:
+            has_text = bool(context.decode("utf-8").strip())
+        except UnicodeError:
+            raise ActionError("The context must be valid UTF-8.") from None
+        if not has_text:
+            raise ActionError("The input context is empty.")
+        output = generate(action["role"], context)
+    print(validated_output(output, action["validation"]))
+
+
+def cancel(_signum, _frame):
+    raise KeyboardInterrupt
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, cancel)
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("busyport-ai: cancelled.", file=sys.stderr)
+        sys.exit(130)
+    except (ActionError, OSError) as error:
+        print(f"busyport-ai: {error}", file=sys.stderr)
+        sys.exit(1)
