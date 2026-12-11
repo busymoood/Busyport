@@ -1,4 +1,4 @@
-# AI-assisted commit messages and changelog edits
+# AI Actions in Busyport
 
 The devbox uses [AIChat](https://github.com/sigoden/aichat) with
 [DeepSeek Flash](config.yaml) to draft commit messages and rewrite
@@ -20,6 +20,76 @@ or Neovim from that same shell so they inherit the key:
 read -rs 'DEEPSEEK_API_KEY?DeepSeek API key: ' && export DEEPSEEK_API_KEY
 print
 ```
+
+## Use AI Actions in Neovim
+
+The Busyport image includes the action registry, prompts and Tree-sitter
+parsers for C, C++ and Rust. Press `<leader>aa` in normal or visual mode to
+open the contextual action picker, or use `:AIAction <id>` directly.
+
+| Action ID | How to use it |
+| --- | --- |
+| `doxygen` | Put the cursor in a C/C++ function to draft a Doxygen block. |
+| `rustdoc` | Put the cursor in a Rust function or method to draft comments before its attributes. |
+| `explain` | Select code in any language, or put the cursor in a C/C++/Rust function. Read the result in a new Markdown buffer. An Ex range such as `:10,15AIAction explain` sends those full lines. |
+| `changelog` | Confirm or edit the suggested `TAG..HEAD` range. With no reachable tag, enter the range yourself. Edit or save the new Markdown buffer with `:write path.md`. |
+| `commit` | Stage changes, then open a draft based on the staged diff. |
+
+Documentation actions open a preview: press `Enter` to insert or `q` to
+discard it. Existing documentation is left alone. If the function changes
+after the request starts, the comment cannot be applied to it. Review generated
+documentation before applying, including any Rust `unsafe` contract, and
+use `u` in the source buffer to undo an insertion. Use `:AIActionCancel` to
+cancel a running request for the current buffer. `:AIAction` also opens the
+picker if an optional LazyVim plugin uses `<leader>aa`.
+
+## Use AI Actions from the terminal
+
+```sh
+busyport-ai list
+busyport-ai list --json
+busyport-ai doctor
+busyport-ai run doxygen < function.c
+busyport-ai run rustdoc < function.rs
+busyport-ai run explain < snippet.txt
+busyport-ai run changelog --range v1.2.0..HEAD
+busyport-ai run commit
+```
+
+For code actions, pass only the function or selection you want to send. Git
+actions use the current directory or `--cwd DIR`. `changelog` defaults to the
+nearest reachable tag, omits merge commits unless you pass `--include-merges`,
+and accepts `--stat` to include file statistics. `commit` uses only the staged
+diff. `run` prints the result on stdout and diagnostics on stderr. It does
+not write source files or create commits. `doctor` checks the CLI
+dependencies and roles without contacting the provider.
+
+Set `BUSYPORT_AI_DISABLED=1` in the devbox environment to disable AI Actions.
+`BUSYPORT_AI_TIMEOUT_SECONDS` overrides the per-action default (90 seconds,
+120 for changelog), and `BUSYPORT_AI_MAX_INPUT_BYTES` overrides the 128 KiB
+input limit. The terminal flags `--timeout` and `--max-input-bytes` take
+precedence over the environment. These settings apply to `busyport-ai` and
+its Neovim frontend.
+
+## Configuration and privacy
+
+AIChat still selects the provider and model, using its effective user
+configuration, including `AICHAT_CONFIG_DIR` when set. Busyport's new actions
+use their bundled `busyport-*` prompts; `commit` looks for your existing
+`gitcommit` role and falls back to the bundled one. Busyport does not install
+or overwrite roles in a custom AIChat directory.
+
+Starting an action sends the indicated code or Git context to the configured
+provider. Code, staged changes and commit messages may contain confidential
+data: check the selection, index or range before launching. The new actions
+turn off AIChat tool calls and local message persistence for their requests.
+Provider-side retention depends on the configured service.
+
+To add an action to the image, add an entry in
+[`actions.json`](../ai-actions/actions.json) and a `busyport-*.md` prompt in
+[`roles/`](roles/). Use an existing context and output type, and rebuild
+Busyport. The CLI and picker both read the same registry. AI Actions do not
+load prompts or action definitions from the open project.
 
 ## Draft or reword a commit message
 

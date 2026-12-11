@@ -47,6 +47,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     netbase \
     ca-certificates \
     jq \
+    python3 \
     sudo \
   && rm -rf /var/lib/apt/lists/* \
   && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
@@ -185,6 +186,31 @@ RUN set -eux; \
     ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim; \
     rm /tmp/nvim.tar.gz
 
+# These grammar revisions match neovim/lazy-lock.json's nvim-treesitter
+# parser table. Ship the AI Actions parsers even before LazyVim's first run.
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    parser_dir=/opt/nvim/share/nvim/runtime/parser; \
+    license_dir=/opt/nvim/share/licenses; \
+    install -d "$parser_dir" "$license_dir"; \
+    for pin in \
+      c:b780e47fc780ddc8da13afa35a3f4ed5c157823d \
+      cpp:8b5b49eb196bec7040441bee33b2c9a4838d6967 \
+      rust:77a3747266f4d621d0757825e6b11edcbf991ca5; do \
+      lang="${pin%%:*}"; \
+      revision="${pin#*:}"; \
+      curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/grammar.tar.gz \
+        "https://codeload.github.com/tree-sitter/tree-sitter-${lang}/tar.gz/${revision}"; \
+      tar -C /tmp -xzf /tmp/grammar.tar.gz; \
+      src="/tmp/tree-sitter-${lang}-${revision}/src"; \
+      set -- "$src/parser.c"; \
+      if [ -f "$src/scanner.c" ]; then set -- "$@" "$src/scanner.c"; fi; \
+      cc -O2 -fPIC -shared -I"$src" "$@" -o "$parser_dir/$lang.so"; \
+      install -m 0644 "$src/../LICENSE" "$license_dir/tree-sitter-$lang"; \
+      rm -r "/tmp/tree-sitter-${lang}-${revision}"; \
+      rm /tmp/grammar.tar.gz; \
+    done
+
 # --- LazyGit (latest stable, official multi-arch binary) --------------------
 # Same remark as nvim: download via the GitHub API, not releases/latest.
 RUN set -eux; \
@@ -252,15 +278,22 @@ RUN install -m 0755 /tmp/devbox-agent-relay /usr/local/bin/devbox-agent-relay \
 
 # Copy only the versioned AIChat files; credentials are supplied at runtime.
 COPY aichat/config.yaml /opt/devbox-config/aichat/config.yaml
-COPY aichat/roles/gitcommit.md /opt/devbox-config/aichat/roles/gitcommit.md
-COPY aichat/roles/changelog.md /opt/devbox-config/aichat/roles/changelog.md
+COPY aichat/roles/gitcommit.md aichat/roles/changelog.md aichat/roles/busyport-*.md /opt/devbox-config/aichat/roles/
 RUN install -d -o dev -g dev /home/dev/.config/aichat/roles \
     && ln -s /opt/devbox-config/aichat/config.yaml /home/dev/.config/aichat/config.yaml \
     && ln -s /opt/devbox-config/aichat/roles/gitcommit.md /home/dev/.config/aichat/roles/gitcommit.md \
     && ln -s /opt/devbox-config/aichat/roles/changelog.md /home/dev/.config/aichat/roles/changelog.md
 
-# --- OpenCode V2 (official installer from opencode.ai) ----------------------
+COPY ai-actions/actions.json ai-actions/busyport-ai /opt/devbox-config/ai-actions/
+RUN chmod 0755 /opt/devbox-config/ai-actions/busyport-ai \
+    && ln -s /opt/devbox-config/ai-actions/busyport-ai /usr/local/bin/busyport-ai
+
 USER dev
+RUN --network=none --mount=type=bind,source=ai-actions/tests,target=/opt/devbox-config/ai-actions/tests \
+    busyport-ai doctor \
+    && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s /opt/devbox-config/ai-actions/tests -v
+
+# --- OpenCode V2 (official installer from opencode.ai) ----------------------
 RUN set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \

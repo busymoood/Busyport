@@ -1,0 +1,227 @@
+local api = vim.api
+vim.opt.runtimepath:prepend(vim.env.AI_TEST_NVIM_RTP)
+if vim.env.AI_TEST_NVIM_PARSERS ~= "" then
+  vim.opt.runtimepath:prepend(vim.env.AI_TEST_NVIM_PARSERS)
+end
+vim.g.mapleader = " "
+vim.o.hidden = true
+local notices = {}
+vim.notify = function(message)
+  notices[#notices + 1] = message
+end
+require("config.ai_actions").setup()
+
+local data = vim.env.AI_TEST_DATA .. "/"
+local namespace = api.nvim_get_namespaces().busyport_ai_actions
+
+local function equal(expected, actual)
+  assert(vim.deep_equal(expected, actual), "Expected " .. vim.inspect(expected) .. ", got " .. vim.inspect(actual))
+end
+
+local function wait_for(condition, message)
+  assert(vim.wait(5000, condition, 10), message .. "\n" .. table.concat(notices, "\n"))
+end
+
+local function message_contains(text)
+  for _, notice in ipairs(notices) do
+    if notice:find(text, 1, true) then
+      return true
+    end
+  end
+  return false
+end
+
+local function wait_message(text)
+  wait_for(function()
+    return message_contains(text)
+  end, "Expected notice: " .. text)
+end
+
+local function lines(buf)
+  return api.nvim_buf_get_lines(buf, 0, -1, false)
+end
+
+local function marks(buf)
+  return api.nvim_buf_get_extmarks(buf, namespace, 0, -1, {})
+end
+
+local function requests()
+  local ok, result = pcall(vim.fn.readfile, data .. "requests")
+  return ok and #result or 0
+end
+
+local function source(filetype, code, row, col)
+  notices = {}
+  vim.env.AI_TEST_DELAY = nil
+  vim.env.AI_TEST_OUTPUT = nil
+  vim.env.AI_TEST_ERROR = nil
+  vim.cmd.enew()
+  local buf = api.nvim_get_current_buf()
+  vim.bo[buf].filetype = filetype
+  api.nvim_buf_set_lines(buf, 0, -1, false, code)
+  api.nvim_win_set_cursor(0, { row or 1, col or 0 })
+  return buf
+end
+
+local function wait_preview(buf)
+  wait_for(function()
+    return vim.b.busyport_ai_source == buf
+  end, "Expected a documentation preview")
+end
+
+local function apply()
+  api.nvim_feedkeys(api.nvim_replace_termcodes("<CR>", true, false, true), "xt", false)
+end
+
+-- A line inserted exactly at the start boundary must stay above the block.
+local c = { "int add(int x) {", "  return x + 1;", "}" }
+local buf = source("c", c, 2)
+vim.env.AI_TEST_DELAY = "0.35"
+vim.cmd("AIAction doxygen")
+wait_message("sending the current function")
+api.nvim_buf_set_lines(buf, 0, 0, true, { "// File header" })
+wait_preview(buf)
+equal({ "// File header", unpack(c) }, lines(buf))
+apply()
+equal({ "// File header", "/** Adds a value.", " * @param[in] x The value.", " */", unpack(c) }, lines(buf))
+equal({}, marks(buf))
+api.nvim_set_current_buf(buf)
+vim.cmd("silent undo")
+equal({ "// File header", unpack(c) }, lines(buf))
+
+-- Rust attributes participate in the snapshot; insert above them.
+local rust = { "impl Item {", "    #[inline]", "    fn get(&self) -> u8 {", "        42", "    }", "}" }
+buf = source("rust", rust, 2, 6)
+vim.cmd("AIAction rustdoc")
+wait_preview(buf)
+equal({ "#[inline]", "    fn get(&self) -> u8 {", "        42", "    }" }, vim.fn.readfile(data .. "stdin"))
+apply()
+equal(
+  { "impl Item {", "    /// Returns the value.", "    ///", "    /// This is a draft.", unpack(rust, 2) },
+  lines(buf)
+)
+
+-- A C++ template is one context and receives the block before the template.
+local cpp = { "template<typename T>", "[[nodiscard]] T add(T x) {", "  return x;", "}" }
+buf = source("cpp", cpp, 1, 8)
+vim.cmd("AIAction doxygen")
+wait_preview(buf)
+equal(cpp, vim.fn.readfile(data .. "stdin"))
+apply()
+equal("/** Adds a value.", lines(buf)[1])
+
+-- Existing docs, a missing parser and a cursor outside the function send nothing.
+local before = requests()
+buf = source("rust", { "/// Existing", "", "#[inline]", "fn f() {}" }, 4)
+vim.cmd("AIAction rustdoc")
+wait_message("already has documentation")
+buf = source("c", { "/** Existing */", unpack(c) }, 3)
+vim.cmd("AIAction doxygen")
+wait_message("already has documentation")
+source("c", { "", unpack(c) }, 1)
+vim.cmd("AIAction doxygen")
+wait_message("inside a complete function")
+source("c", c, 2)
+local get_parser = vim.treesitter.get_parser
+vim.treesitter.get_parser = function()
+  error("missing test parser")
+end
+vim.cmd("AIAction doxygen")
+wait_message("parser missing for c")
+vim.treesitter.get_parser = get_parser
+equal(before, requests())
+
+-- A changed function can be read as a draft but never applied.
+buf = source("c", c, 2)
+vim.env.AI_TEST_DELAY = "0.35"
+vim.cmd("AIAction doxygen")
+wait_message("sending the current function")
+api.nvim_buf_set_lines(buf, 1, 2, true, { "  return x + 2;" })
+wait_message("function changed")
+equal("  return x + 2;", lines(buf)[2])
+equal({}, marks(buf))
+equal(nil, vim.b.busyport_ai_source)
+
+-- A newly added doc while reviewing blocks application too.
+buf = source("c", c, 2)
+vim.cmd("AIAction doxygen")
+wait_preview(buf)
+api.nvim_buf_set_lines(buf, 0, 0, true, { "/** Manually added. */" })
+apply()
+wait_message("already has documentation")
+equal({ "/** Manually added. */", unpack(c) }, lines(buf))
+vim.cmd("AIActionCancel")
+equal({}, marks(buf))
+
+-- Switching buffers cannot change the destination, and closing cancels.
+buf = source("c", c, 2)
+vim.env.AI_TEST_DELAY = "0.35"
+vim.cmd("AIAction doxygen")
+wait_message("sending the current function")
+local other = source("text", { "Unrelated" })
+wait_preview(buf)
+apply()
+equal({ "Unrelated" }, lines(other))
+equal("/** Adds a value.", lines(buf)[1])
+
+buf = source("c", c, 2)
+vim.env.AI_TEST_DELAY = "0.4"
+vim.cmd("AIAction doxygen")
+wait_message("sending the current function")
+other = source("text", { "Still unrelated" })
+api.nvim_buf_delete(buf, { force = true })
+vim.wait(550, function()
+  return vim.b.busyport_ai_source ~= nil
+end)
+equal(nil, vim.b.busyport_ai_source)
+equal({ "Still unrelated" }, lines(other))
+
+-- Invalid output and explicit cancellation clean up without inserting.
+buf = source("c", c, 2)
+vim.env.AI_TEST_OUTPUT = "/** A */ int bad;"
+vim.cmd("AIAction doxygen")
+wait_message("exactly one Doxygen block")
+equal({}, marks(buf))
+equal(c, lines(buf))
+buf = source("c", c, 2)
+vim.env.AI_TEST_OUTPUT = "/** @param[in] unknown An invented parameter. */"
+vim.cmd("AIAction doxygen")
+wait_message("documented an unknown parameter")
+equal({}, marks(buf))
+equal(c, lines(buf))
+buf = source("c", c, 2)
+vim.env.AI_TEST_DELAY = "2"
+vim.cmd("AIAction doxygen")
+wait_message("sending the current function")
+vim.cmd("AIActionCancel")
+equal({}, marks(buf))
+equal(c, lines(buf))
+
+-- Real visual mapping sends only the selected characters in another language.
+buf = source("python", { "abc def" })
+vim.ui.select = function(items, _, callback)
+  callback(vim.iter(items):find(function(item)
+    return item.id == "explain"
+  end))
+end
+api.nvim_feedkeys("v2l aa", "xt", false)
+wait_for(function()
+  return api.nvim_get_current_buf() ~= buf and vim.bo.filetype == "markdown"
+end, "Expected a Markdown explanation")
+equal({ "abc" }, vim.fn.readfile(data .. "stdin"))
+equal({ "abc def" }, lines(buf))
+
+-- The changelog asks for a range and opens a draft that :write can save.
+vim.fn.writefile({ "Original changelog" }, "CHANGELOG.md")
+vim.ui.input = function(options, callback)
+  equal("v1.0..HEAD", options.default)
+  callback(options.default)
+end
+buf = source("text", { "Stay unchanged" })
+vim.cmd("AIAction changelog")
+wait_for(function()
+  return api.nvim_get_current_buf() ~= buf and vim.bo.filetype == "markdown"
+end, "Expected a Markdown changelog")
+vim.cmd("write generated.md")
+equal("## [Unreleased]", vim.fn.readfile("generated.md")[1])
+equal({ "Original changelog" }, vim.fn.readfile("CHANGELOG.md"))
