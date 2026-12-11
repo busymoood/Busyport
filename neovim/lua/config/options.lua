@@ -20,5 +20,6 @@ vim.g.clipboard = {
 }
 vim.opt.relativenumber = true
 vim.opt.number = true
+vim.opt.wrap = true        -- Soft-wrap long lines by default
 vim.opt.spelllang = { "fr", "en" }
 vim.opt.modeline = false -- Disabled to avoid modeline detection on clangd comments such as "ex: "
