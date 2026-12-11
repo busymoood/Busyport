@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-11
+
+### Added
+- Enable line wrapping by default in Neovim options. (d872e4f)
+- Add Busyport AI Actions for Neovim and CLI, including:
+  - `busyport-ai` CLI and `actions.json` registry with doxygen, rustdoc, changelog, explain and commit actions.
+  - Bundled `busyport-*` AIChat roles loaded into the image.
+  - Pinned Tree-sitter parsers for C, C++, and Rust shipped in the image.
+  - Neovim frontend with `<leader>aa` contextual picker, previews, and `:AIAction`/`:AIActionCancel` commands.
+  - Python tests, a fake AIChat helper, and headless Neovim tests run at image build time.
+  - Documentation for actions, CLI flags, configuration, and privacy notes. (c5ca3f7)
+- Add Obsidian vault mount and `obsidian.nvim`:
+  - Bind `OBSIDIAN_VAULT_HOST_PATH` to `/home/dev/obsidian-vault` via a new `up.sh` launcher.
+  - Add the `obsidian.nvim` plugin and document the setup. (a26280c)
+- Document first-run setup and Zsh default:
+  - Restructure `busygo.sh` help text into a First run section with directory and environment file setup steps.
+  - Synchronize README and site instructions.
+  - Update default shell references to Zsh. (d994731)
+
+### Changed
+- Build from plain `ubuntu:24.04` base instead of the devcontainers base image:
+  - Define the dev user, sudo access, and Oh My Zsh installation explicitly in the Dockerfile.
+  - Update Dev Containers label documentation to match. (466043a)
+- Disable build cache in CI Docker build step so re-runs pull the latest Neovim and other base images. (af98ef9)
+- Make `up.sh` executable. (f3e1633)
+
+### Documentation
+- Clarify env file setup and recreate flow. (2b02636)
+
 ## [1.1.2] - 2026-12-08
 
 ### Added
