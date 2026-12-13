@@ -157,6 +157,7 @@ end
 local context_labels = {
   current_function = "the current function",
   selection_or_function = "the current function",
+  selection = "the selected text",
   git_commit_range = "Git commit titles and descriptions",
   git_staged_diff = "the staged Git diff",
 }
@@ -209,6 +210,10 @@ local function supports(action, request)
   return not action.filetypes or vim.tbl_contains(action.filetypes, request.filetype)
 end
 
+local function has_text_selection(request)
+  return request.selection ~= nil and vim.trim(request.selection) ~= ""
+end
+
 local function choose_range(request, action)
   request.job = run_cli(
     { "suggest-range", "--cwd", request.cwd },
@@ -253,7 +258,13 @@ local function start(request, action)
     return
   end
   local input
-  if kind == "current_function" or kind == "selection_or_function" then
+  if kind == "selection" then
+    if not has_text_selection(request) then
+      notify("Select text or provide a line range to use " .. action.label .. ".", vim.log.levels.WARN)
+      return
+    end
+    input = request.selection
+  elseif kind == "current_function" or kind == "selection_or_function" then
     if kind == "selection_or_function" and request.selection then
       input = request.selection
     else
@@ -295,10 +306,11 @@ local function choose(actions, request)
       return supports(action, request)
         and (kind ~= "current_function" or target ~= nil)
         and (kind ~= "selection_or_function" or target ~= nil or request.selection ~= nil)
+        and (kind ~= "selection" or has_text_selection(request))
         and (not vim.startswith(kind, "git_") or in_git)
     end, actions)
     if #available == 0 then
-      notify(problem or "No AI actions for this context. Select code, or open a Git workspace.")
+      notify(problem or "No AI actions for this context. Select text or code, or open a Git workspace.")
       return
     end
     local function selected(action)
