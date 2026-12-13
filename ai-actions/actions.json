@@ -40,6 +40,13 @@
       "role": "gitcommit",
       "context": "git_staged_diff",
       "output": "stdout"
+    },
+    {
+      "id": "improve-english",
+      "label": "Improve Technical English",
+      "role": "busyport-improve-english",
+      "context": "selection",
+      "output": "new_buffer"
     }
   ]
 }

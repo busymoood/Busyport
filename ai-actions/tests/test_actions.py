@@ -64,7 +64,7 @@ class ActionsTest(unittest.TestCase):
         result = self.run_ai("list", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([entry["id"] for entry in json.loads(result.stdout)],
-                         ["doxygen", "rustdoc", "changelog", "explain", "commit"])
+                         ["doxygen", "rustdoc", "changelog", "explain", "commit", "improve-english"])
         self.assertIn("busyport-doxygen: bundled", self.run_ai("doctor").stdout)
         result = self.run_ai("run", "explain", source="some code", env={"BUSYPORT_AI_DISABLED": "1"})
         self.assertIn("disabled", result.stderr)
@@ -103,6 +103,15 @@ class ActionsTest(unittest.TestCase):
         self.assertEqual((self.data / "stdin").read_text(), "int f(int x) { return x; }\n")
         self.assertEqual(result.stderr, "")
         self.assertTrue(self.run_ai("run", "rustdoc", source="fn value() {}").stdout.startswith("///"))
+
+    def test_improve_english_round_trip(self):
+        source = "## Setup\n\nThe `busyport-ai list` command show the actions.\n"
+        revised = "## Setup\n\nThe `busyport-ai list` command lists the actions."
+        result = self.run_ai("run", "improve-english", source=source, env={"AI_TEST_OUTPUT": revised})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, revised + "\n")
+        self.assertEqual((self.data / "requests").read_text(), "busyport-improve-english\n")
+        self.assertEqual((self.data / "stdin").read_text(), source)
 
     def test_reject_invalid_outputs(self):
         for action, output in (

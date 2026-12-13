@@ -16,7 +16,7 @@ from contextlib import contextmanager
 
 ROOT = Path(__file__).resolve().parent
 ROLES = ROOT.parent / "aichat" / "roles"
-CODE_CONTEXTS = {"current_function", "selection_or_function"}
+SOURCE_CONTEXTS = {"current_function", "selection_or_function", "selection"}
 GIT_CONTEXTS = {"git_commit_range", "git_staged_diff"}
 OUTPUTS = {"insert_before", "new_buffer", "stdout"}
 VALIDATORS = {"doxygen", "rustdoc", "text"}
@@ -72,7 +72,7 @@ def load_actions():
             raise ActionError(f"{action_id}: invalid action label.")
         if not token(role) or not (ROLES / f"{role}.md").is_file():
             raise ActionError(f"{action_id}: missing or invalid bundled role.")
-        if not token(context) or context not in CODE_CONTEXTS | GIT_CONTEXTS:
+        if not token(context) or context not in SOURCE_CONTEXTS | GIT_CONTEXTS:
             raise ActionError(f"{action_id}: unknown context.")
         if not token(output) or output not in OUTPUTS:
             raise ActionError(f"{action_id}: unknown output.")
@@ -378,7 +378,7 @@ def main():
             context = collect_git(args, context_type, limit)
         else:
             if sys.stdin.isatty():
-                raise ActionError("No source context. Pipe a function or selection to stdin.")
+                raise ActionError("No source context. Pipe the code or text to stdin.")
             context = limited_read(sys.stdin.buffer, limit)
         try:
             has_text = bool(context.decode("utf-8").strip())

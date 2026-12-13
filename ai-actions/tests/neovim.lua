@@ -211,6 +211,40 @@ end, "Expected a Markdown explanation")
 equal({ "abc" }, vim.fn.readfile(data .. "stdin"))
 equal({ "abc def" }, lines(buf))
 
+-- Copyediting requires a selection, and the draft does not change the source.
+local prose = { "We use it. It work.", "Run `busyport-ai list` for details.", "Unrelated." }
+buf = source("markdown", prose, 1, 11)
+local english_requests = requests()
+vim.cmd("AIAction improve-english")
+wait_message("Select text or provide a line range")
+equal(english_requests, requests())
+
+vim.ui.select = function(items, _, callback)
+  local action = vim.iter(items):find(function(item)
+    return item.id == "improve-english"
+  end)
+  assert(action, "Expected Improve Technical English in the selection picker")
+  callback(action)
+end
+vim.env.AI_TEST_OUTPUT = "It works."
+api.nvim_feedkeys("v$ aa", "xt", false)
+wait_for(function()
+  return api.nvim_get_current_buf() ~= buf and vim.bo.filetype == "markdown"
+end, "Expected a revised Markdown draft")
+equal({ "It work." }, vim.fn.readfile(data .. "stdin"))
+equal({ "It works." }, lines(api.nvim_get_current_buf()))
+equal(prose, lines(buf))
+
+api.nvim_set_current_buf(buf)
+vim.env.AI_TEST_OUTPUT = "We use it. It works.\n" .. prose[2]
+vim.cmd("1,2AIAction improve-english")
+wait_for(function()
+  return api.nvim_get_current_buf() ~= buf and vim.bo.filetype == "markdown"
+end, "Expected a revised draft for the line range")
+equal({ prose[1], prose[2] }, vim.fn.readfile(data .. "stdin"))
+equal({ "We use it. It works.", prose[2] }, lines(api.nvim_get_current_buf()))
+equal(prose, lines(buf))
+
 -- The changelog asks for a range and opens a draft that :write can save.
 vim.fn.writefile({ "Original changelog" }, "CHANGELOG.md")
 vim.ui.input = function(options, callback)

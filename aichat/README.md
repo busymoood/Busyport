@@ -1,8 +1,8 @@
 # AI Actions in Busyport
 
 The devbox uses [AIChat](https://github.com/sigoden/aichat) with
-[DeepSeek Flash](config.yaml) to draft commit messages and rewrite
-changelog entries. In Neovim, [gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim)
+[DeepSeek Flash](config.yaml) to draft commit messages, rewrite changelog
+entries, and improve technical English. In Neovim, [gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim)
 uses the [`gitcommit` role](roles/gitcommit.md) to format commit messages.
 
 ## Set up your DeepSeek API key
@@ -34,8 +34,13 @@ open the contextual action picker, or use `:AIAction <id>` directly.
 | `explain` | Select code in any language, or put the cursor in a C/C++/Rust function. Read the result in a new Markdown buffer. An Ex range such as `:10,15AIAction explain` sends those full lines. |
 | `changelog` | Confirm or edit the suggested `TAG..HEAD` range. With no reachable tag, enter the range yourself. Edit or save the new Markdown buffer with `:write path.md`. |
 | `commit` | Stage changes, then open a draft based on the staged diff. |
+| `improve-english` | Select a passage and choose **Improve Technical English**. An Ex range such as `:10,15AIAction improve-english` sends those full lines. The revised text opens in a new Markdown buffer for review. |
 
-Documentation actions open a preview: press `Enter` to insert or `q` to
+Use `improve-english` for drafts of READMEs, API docs, pull request descriptions,
+issues, and code comments. It asks AIChat to improve clarity and grammar while
+preserving the technical meaning and formatting. The source buffer is unchanged.
+
+The Doxygen and Rustdoc actions open a preview: press `Enter` to insert or `q` to
 discard it. Existing documentation is left alone. If the function changes
 after the request starts, the comment cannot be applied to it. Review generated
 documentation before applying, including any Rust `unsafe` contract, and
@@ -54,10 +59,11 @@ busyport-ai run rustdoc < function.rs
 busyport-ai run explain < snippet.txt
 busyport-ai run changelog --range v1.2.0..HEAD
 busyport-ai run commit
+busyport-ai run improve-english < draft.md
 ```
 
-For code actions, pass only the function or selection you want to send. Git
-actions use the current directory or `--cwd DIR`. `changelog` defaults to the
+For code and writing actions, pass only the function or passage you want to
+send. Git actions use the current directory or `--cwd DIR`. `changelog` defaults to the
 nearest reachable tag, omits merge commits unless you pass `--include-merges`,
 and accepts `--stat` to include file statistics. `commit` uses only the staged
 diff. `run` prints the result on stdout and diagnostics on stderr. It does
@@ -79,8 +85,8 @@ use their bundled `busyport-*` prompts; `commit` looks for your existing
 `gitcommit` role and falls back to the bundled one. Busyport does not install
 or overwrite roles in a custom AIChat directory.
 
-Starting an action sends the indicated code or Git context to the configured
-provider. Code, staged changes and commit messages may contain confidential
+Starting an action sends the indicated text, code or Git context to the configured
+provider. Drafts, code, staged changes and commit messages may contain confidential
 data: check the selection, index or range before launching. The new actions
 turn off AIChat tool calls and local message persistence for their requests.
 Provider-side retention depends on the configured service.
