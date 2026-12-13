@@ -18,7 +18,9 @@ downloaded at container startup.
   a one-line `devcontainer.json`.
 - **State volume = runtime state.** `~/.local` is a named Docker volume
   (`devbox-home`) for LazyVim/Mason and other tool state that must survive
-  container recreation.
+  container recreation. An anonymous image volume at `~/.local/state/opencode`
+  keeps the OpenCode service registration private to each container; sessions
+  under `~/.local/share/opencode` stay in `devbox-home`.
 - **SSH agent forwarding = authentication.** No private key is ever stored in
   the image or the container: the host's agent socket is forwarded (or relayed
   over TCP on Docker Desktop).

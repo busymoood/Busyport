@@ -127,7 +127,8 @@ the container can read them.
 - **OpenCode V2** can use the provider variables from the container environment
   when launched with `opencode --standalone`. If you use the shared service,
   see [OpenCode's environment setup](https://opencode.ai/docs/cli/providers#environment).
-  You can also use `/connect`; saved accounts persist in `devbox-home` by default.
+  Each container has its own service registration; saved accounts and sessions
+  still persist in `devbox-home` by default.
 
 ## Optional: Git identity with `.ai.env`
 
