@@ -301,6 +301,11 @@ RUN set -eux; \
     test -x "$HOME/.opencode/bin/opencode"; \
     sudo ln -sf "$HOME/.opencode/bin/opencode" /usr/local/bin/opencode
 
+# Service registration points to this container's loopback address. Keep it
+# private even when devbox-home is shared; saved sessions live in .local/share.
+RUN install -d -m 0700 /home/dev/.local/state/opencode
+VOLUME ["/home/dev/.local/state/opencode"]
+
 # --- Default session ---------------------------------------------------------
 # Writable WORKDIR: some plugins (supermaven-nvim) download via a RELATIVE
 # temporary file — with WORKDIR=/ (base image default), curl fails with a
