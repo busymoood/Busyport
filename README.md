@@ -130,6 +130,11 @@ the container can read them.
   Each container has its own service registration; saved accounts and sessions
   still persist in `devbox-home` by default.
 
+For Rust navigation in Neovim, Busyport uses `rust-analyzer` if it is already
+available. It prefers the rustup shim from `CARGO_HOME/bin`, so `gd` follows the
+toolchain selected by the project's `rust-toolchain.toml`. Busyport does not
+install Rust or rust-analyzer.
+
 ## Optional: Git identity with `.ai.env`
 
 Add your name and email to the same `.ai.env` file, without quotes:
