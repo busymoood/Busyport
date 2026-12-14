@@ -162,25 +162,20 @@ RUN set -eux; \
     ln -sf /opt/devbox-config/lazygit/config.yml /home/dev/.config/lazygit/config.yml; \
     chown -R dev:dev /opt/devbox-config
 
-# --- NeoVim (latest stable, official multi-arch binary) ---------------------
-# Assets: nvim-linux-x86_64.tar.gz / nvim-linux-arm64.tar.gz
-# NB: download via the GitHub API (assets/<id> + Accept: octet-stream) rather
-# than releases/latest/download — github.com redirects return intermittent
-# 504s (buildx CI, Docker Desktop proxy).
+# --- NeoVim (official multi-arch binary) ------------------------------------
+# Use a versioned release URL to avoid unauthenticated GitHub API requests.
 RUN set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    NVIM_VERSION=v0.13.0; \
     case "$(dpkg --print-architecture)" in \
-      amd64)  NVIM_ARCH="x86_64" ;; \
-      arm64)  NVIM_ARCH="arm64"  ;; \
+      amd64) NVIM_ARCH=x86_64; NVIM_SHA256=c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0 ;; \
+      arm64) NVIM_ARCH=arm64; NVIM_SHA256=2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8 ;; \
       *) echo "unsupported architecture" >&2; exit 1 ;; \
     esac; \
     NVIM_ASSET="nvim-linux-${NVIM_ARCH}.tar.gz"; \
-    NVIM_URL="$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors \
-      "https://api.github.com/repos/neovim/neovim/releases/latest" \
-      | jq -r --arg n "${NVIM_ASSET}" '.assets[] | select(.name == $n) | .url')"; \
-    test -n "${NVIM_URL}"; \
-    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
-      -H 'Accept: application/octet-stream' -o /tmp/nvim.tar.gz "${NVIM_URL}"; \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/nvim.tar.gz \
+      "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/${NVIM_ASSET}"; \
+    printf '%s  %s\n' "$NVIM_SHA256" /tmp/nvim.tar.gz | sha256sum -c -; \
     tar -C /opt -xzf /tmp/nvim.tar.gz; \
     mv "/opt/nvim-linux-${NVIM_ARCH}" /opt/nvim; \
     ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim; \
@@ -212,7 +207,7 @@ RUN set -eux; \
     done
 
 # --- LazyGit (latest stable, official multi-arch binary) --------------------
-# Same remark as nvim: download via the GitHub API, not releases/latest.
+# Download via the GitHub API to avoid intermittent releases/latest redirects.
 RUN set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     LG_META="$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors \
