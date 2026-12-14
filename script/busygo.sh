@@ -3,14 +3,11 @@ set -euo pipefail
 
 name=devbox
 repository=ghcr.io/busymoood/docker-ide
-workspace=${DEVBOX_WORKSPACE:-/opt/devbox/workspaces}
-host_home=${DEVBOX_HOST_HOME:-/home/ubuntu}
-env_file=${DEVBOX_ENV_FILE:-"$HOME/Projects/.ai.env"}
 container_filter="name=^/${name}$"
 
 usage() {
   cat <<'EOF'
-BusyGo — Run the Busyport devbox on a Linux host.
+BusyGo — Run the Busyport devbox on Linux or macOS with Docker Desktop.
 
 Usage: bash busygo.sh [COMMAND [ARGS...]]
 
@@ -32,28 +29,22 @@ Manage the image and configuration:
                              apply new settings or refresh SSH agent forwarding.
 
 First run:
-  On your Linux host, make sure Docker works without sudo and flock is
-  installed (from util-linux). The environment file must be readable when
-  the container is created; it can be empty.
-
-    mkdir -p "$HOME/.config/devbox" "$HOME/devbox/workspaces"
-    touch "$HOME/.config/devbox/.ai.env"
-    chmod 600 "$HOME/.config/devbox/.ai.env"
-
-    export DEVBOX_WORKSPACE="$HOME/devbox/workspaces"
-    export DEVBOX_HOST_HOME="$HOME"
-    export DEVBOX_ENV_FILE="$HOME/.config/devbox/.ai.env"
-
-    bash busygo.sh start
-    bash busygo.sh shell
+  Make sure Docker works without sudo and install flock (util-linux on Linux,
+  brew install flock on macOS). Then run busygo start and busygo shell.
 
   DEVBOX_WORKSPACE is mounted at /workspace. DEVBOX_HOST_HOME is mounted
-  read-write at /host-home. DEVBOX_ENV_FILE supplies environment variables.
-  Add the export lines to your host shell's startup file to reuse these paths
-  in future sessions.
+  read-write at /host-home. On macOS their defaults are ~/devbox/workspaces
+  and ~/devbox/host-share; on Linux they are /opt/devbox/workspaces and
+  /home/ubuntu.
 
-  If SSH_AUTH_SOCK points to an accessible socket when the container is
-  created, BusyGo forwards your SSH agent.
+  DEVBOX_ENV_FILE supplies environment variables. It defaults to
+  ~/Projects/.ai.env on Linux (which can be empty). On macOS, BusyGo uses
+  ~/.config/devbox/.ai.env if present.
+
+  On Linux, BusyGo forwards SSH_AUTH_SOCK when it points to an accessible
+  socket. On macOS, set DEVBOX_SSH_AGENT=1 to use Docker Desktop's SSH agent.
+  Use DEVBOX_SSH_AGENT=relay for a custom agent such as Bitwarden when the
+  host-side Busyport relay is running.
 
   When BusyGo replaces the container, data in volumes and bind-mounted
   directories is kept. Changes elsewhere in the container are lost.
@@ -65,16 +56,29 @@ error() {
   return 1
 }
 
-check_env_file() {
-  [[ -f $env_file && -r $env_file ]] ||
+prepare_container() {
+  if [[ -f $env_file && -r $env_file ]]; then
+    env_options=(--env-file "$env_file")
+  elif [[ $host_os != Darwin || -n ${DEVBOX_ENV_FILE:-} || -e $env_file || -L $env_file ]]; then
     error "environment file not found or unreadable: $env_file"
-}
+    return 1
+  fi
 
-create_container() {
-  local image=$1
-  local -a ssh_options=()
-
-  if [[ -S ${SSH_AUTH_SOCK:-} ]]; then
+  if [[ $host_os == Darwin ]]; then
+    mkdir -p "$workspace" "$host_home" || return 1
+    case "${DEVBOX_SSH_AGENT:-}" in
+      1)
+        local agent_socket=/run/host-services/ssh-auth.sock
+        ssh_options=(
+          --mount "type=bind,source=$agent_socket,target=$agent_socket"
+          -e "SSH_AUTH_SOCK=$agent_socket"
+        )
+        ;;
+      relay)
+        ssh_options=(-e DEVBOX_SSH_RELAY=1 -e SSH_AUTH_SOCK=/tmp/ssh-agent.sock)
+        ;;
+    esac
+  elif [[ -S ${SSH_AUTH_SOCK:-} ]]; then
     ssh_options=(
       --mount "type=bind,source=$SSH_AUTH_SOCK,target=/ssh-agent"
       -e SSH_AUTH_SOCK=/ssh-agent
@@ -82,15 +86,20 @@ create_container() {
   elif [[ -n ${SSH_AUTH_SOCK:-} ]]; then
     printf 'Skipping SSH agent forwarding: socket not found (%s).\n' "$SSH_AUTH_SOCK" >&2
   fi
+}
 
+create_container() {
+  local image=$1
+
+  # With nounset, macOS Bash 3.2 needs guarded expansions for empty arrays.
   docker create --name "$name" --restart unless-stopped --pull never \
     -v devbox-local:/home/dev/.local \
     -v devbox-docker:/home/dev/.docker \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$workspace:/workspace" \
     -v "$host_home:/host-home" \
-    --env-file "$env_file" \
-    "${ssh_options[@]}" \
+    ${env_options[@]+"${env_options[@]}"} \
+    ${ssh_options[@]+"${ssh_options[@]}"} \
     "$image" sleep infinity
 }
 
@@ -106,7 +115,7 @@ create_and_start() {
 
 replace_container() {
   local image=$1 old_running backup
-  check_env_file
+  prepare_container
   if [[ -z $current_id ]]; then
     create_and_start "$image"
     return
@@ -163,10 +172,23 @@ case "$command" in
   *) error "unknown command: $command (see $0 help)." ;;
 esac
 
+host_os=$(uname -s)
+if [[ $host_os == Darwin ]]; then
+  workspace=${DEVBOX_WORKSPACE:-"$HOME/devbox/workspaces"}
+  host_home=${DEVBOX_HOST_HOME:-"$HOME/devbox/host-share"}
+  env_file=${DEVBOX_ENV_FILE:-"$HOME/.config/devbox/.ai.env"}
+else
+  workspace=${DEVBOX_WORKSPACE:-/opt/devbox/workspaces}
+  host_home=${DEVBOX_HOST_HOME:-/home/ubuntu}
+  env_file=${DEVBOX_ENV_FILE:-"$HOME/Projects/.ai.env"}
+fi
+env_options=()
+ssh_options=()
+
 case "$command" in
   start|stop|restart|update|switch|recreate)
     # Allow only one command from this copy of the script to make changes at a time.
-    command -v flock >/dev/null || error 'flock is required (util-linux package).'
+    command -v flock >/dev/null || error 'flock is required (util-linux on Linux; brew install flock on macOS).'
     exec 9<"${BASH_SOURCE[0]}"
     flock -n 9 || error 'another command is already running.'
     ;;
@@ -187,7 +209,7 @@ case "$command" in
     if [[ -n $current_id ]]; then
       docker start "$current_id"
     else
-      check_env_file
+      prepare_container
       image="$repository:latest"
       if ! docker image inspect "$image" >/dev/null 2>&1; then
         docker pull "$image"

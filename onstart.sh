@@ -46,6 +46,17 @@ if [[ ! -w "$LOCAL_DIR" ]]; then
     || warn "Could not make ${LOCAL_DIR} writable — nvim plugins unavailable."
 fi
 
+# Docker can create this parent as root when mounting the nested OpenCode
+# volume, even if ~/.local itself is writable. Repair only the parent.
+STATE_DIR="${LOCAL_DIR}/state"
+if ! mkdir -p "$STATE_DIR"; then
+  warn "Could not create ${STATE_DIR} — Neovim state unavailable."
+elif [[ ! -w "$STATE_DIR" || ! -x "$STATE_DIR" ]]; then
+  log "State directory ${STATE_DIR} is not writable — fixing permissions…"
+  sudo chown "$(id -u):$(id -g)" "$STATE_DIR" 2>/dev/null \
+    || warn "Could not make ${STATE_DIR} writable — Neovim state unavailable."
+fi
+
 # Same issue for the Docker credentials volume (~/.docker), also created
 # root:root by Docker when it does not exist in the image.
 DOCKER_CONFIG_DIR="${HOME}/.docker"
