@@ -41,8 +41,8 @@
             <span>busyport / SSH session</span>
           </div>
           <div class="terminal-body">
-            <div class="demo-line"><span>$</span> bash busygo.sh start</div>
-            <div class="demo-line"><span>$</span> bash busygo.sh shell</div>
+            <div class="demo-line"><span>$</span> busygo start</div>
+            <div class="demo-line"><span>$</span> busygo shell</div>
             <div class="demo-line">dev@devbox<span>:/workspace$</span> <i class="cursor"></i></div>
           </div>
         </div>
@@ -51,10 +51,14 @@
 
     <section class="download" id="telechargement" aria-labelledby="download-title">
       <h2 id="download-title">Download BusyGo on your server.</h2>
-      <p>Connect over SSH and run this command in the directory where you want to save the script.</p>
+      <p>Connect over SSH and run these commands to install BusyGo in <code>~/.local/bin</code> and add it to your current shell's PATH.</p>
       <div class="command-panel">
         <span class="prompt" aria-hidden="true">$</span>
-        <pre><code id="download-command">curl -fL https://busymoood.github.io/Busyport/busygo.sh -o busygo.sh</code></pre>
+        <pre><code id="download-command">mkdir -p "$HOME/.local/bin" &amp;&amp;
+curl -fsSL https://busymoood.github.io/Busyport/busygo.sh \
+  -o "$HOME/.local/bin/busygo" &amp;&amp;
+chmod +x "$HOME/.local/bin/busygo" &amp;&amp;
+export PATH="$HOME/.local/bin:$PATH"</code></pre>
         <button id="copy-command" type="button" hidden>Copy command</button>
       </div>
       <p class="prerequisites">Requirements: 64-bit Linux (amd64 or arm64), curl, Bash, flock, and access to Docker without sudo.</p>
@@ -68,20 +72,19 @@
           <span class="step-number" aria-hidden="true">01</span>
           <h3>Check the script</h3>
           <p>List the available commands and find the <strong>First run</strong> instructions.</p>
-          <code>bash busygo.sh help</code>
+          <code>busygo help</code>
         </li>
         <li>
           <span class="step-number" aria-hidden="true">02</span>
           <h3>Start the devbox</h3>
-          <p>On your first run, follow the instructions from step 1 to create your workspace and environment file and export the three BusyGo settings.
-            See the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md#start-the-devbox">setup guide</a> for details.</p>
-          <code>bash busygo.sh start</code>
+          <p>On your first run, follow the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md#configure-the-workspace">setup guide</a> to configure your workspace and environment file.</p>
+          <code>busygo start</code>
         </li>
         <li>
           <span class="step-number" aria-hidden="true">03</span>
           <h3>Open a shell</h3>
           <p>Jump straight into your workspace.</p>
-          <code>bash busygo.sh shell</code>
+          <code>busygo shell</code>
         </li>
       </ol>
     </section>
