@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Download BusyGo to run your Busyport development environment on a Linux VPS or 64-bit Raspberry Pi.">
+  <meta name="description" content="Install BusyGo to run your Busyport development environment on Linux, macOS with Docker Desktop, or WSL.">
   <meta name="theme-color" content="#130a15">
   <title>Busyport — Your devbox over SSH</title>
   <link rel="icon" href="./logo.png" type="image/png">
@@ -22,10 +22,10 @@
   <main class="frame" id="contenu">
     <section class="hero" aria-labelledby="headline">
       <div class="hero-copy">
-        <p class="platform"><span class="signal" aria-hidden="true"></span> Docker devbox for Linux</p>
+        <p class="platform"><span class="signal" aria-hidden="true"></span> Docker devbox for Linux, macOS, and WSL</p>
         <h1 id="headline">Your devbox.<br>Just SSH in.</h1>
-        <p class="hero-description">Turn a Linux VPS or a 64-bit Raspberry Pi into a development workstation. Neovim, tmux, zsh, and OpenCode come preinstalled.</p>
-        <a class="primary-link" href="#telechargement">Download BusyGo <span aria-hidden="true">↓</span></a>
+        <p class="hero-description">Turn a Linux VPS, a 64-bit Raspberry Pi, or your local machine into a development workstation. Neovim, tmux, zsh, and OpenCode come preinstalled.</p>
+        <a class="primary-link" href="#telechargement">Install BusyGo <span aria-hidden="true">↓</span></a>
       </div>
 
       <div class="showcase" aria-hidden="true">
@@ -50,19 +50,18 @@
     </section>
 
     <section class="download" id="telechargement" aria-labelledby="download-title">
-      <h2 id="download-title">Download BusyGo on your server.</h2>
-      <p>Connect over SSH and run these commands to install BusyGo in <code>~/.local/bin</code> and add it to your current shell's PATH.</p>
+      <h2 id="download-title">Install BusyGo on your Docker host.</h2>
+      <p>Run the installer on your server over SSH, in your macOS terminal with Docker Desktop running, or from your WSL terminal.</p>
+      <p class="prerequisites">Requirements: curl, Bash, Docker access without sudo, and <code>flock</code> (<code>brew install flock</code> on macOS, <code>util-linux</code> on Linux and WSL).</p>
       <div class="command-panel">
         <span class="prompt" aria-hidden="true">$</span>
-        <pre><code id="download-command">mkdir -p "$HOME/.local/bin" &amp;&amp;
-curl -fsSL https://busymoood.github.io/Busyport/busygo.sh \
-  -o "$HOME/.local/bin/busygo" &amp;&amp;
-chmod +x "$HOME/.local/bin/busygo" &amp;&amp;
+        <pre><code id="download-command">curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash
 export PATH="$HOME/.local/bin:$PATH"</code></pre>
         <button id="copy-command" type="button" hidden>Copy command</button>
       </div>
-      <p class="prerequisites">Requirements: 64-bit Linux (amd64 or arm64), curl, Bash, flock, and access to Docker without sudo.</p>
       <p id="copy-status" role="status"></p>
+      <p>On first install, choose your projects directory or press Enter to use <code>~/devbox/workspaces</code>. The installer places BusyGo in <code>~/.local/bin</code> and saves your settings in <code>~/.config/devbox/config</code>. Rerun it to update BusyGo while keeping your settings.</p>
+      <p>Add the <code>export PATH</code> line to your shell profile if needed for future sessions.</p>
     </section>
 
     <section class="quickstart" id="demarrage" aria-labelledby="quickstart-title">
@@ -70,14 +69,14 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre>
       <ol class="steps" role="list">
         <li>
           <span class="step-number" aria-hidden="true">01</span>
-          <h3>Check the script</h3>
-          <p>List the available commands and find the <strong>First run</strong> instructions.</p>
+          <h3>Check the installation</h3>
+          <p>Verify that BusyGo is available and list its commands.</p>
           <code>busygo help</code>
         </li>
         <li>
           <span class="step-number" aria-hidden="true">02</span>
           <h3>Start the devbox</h3>
-          <p>On your first run, follow the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md#configure-the-workspace">setup guide</a> to configure your workspace and environment file.</p>
+          <p>Start the container using the workspace you selected during installation.</p>
           <code>busygo start</code>
         </li>
         <li>
@@ -87,6 +86,7 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre>
           <code>busygo shell</code>
         </li>
       </ol>
+      <p>See the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md">BusyGo guide</a> for SSH agent forwarding, platform-specific setup, and optional <code>.ai.env</code> settings.</p>
     </section>
   </main>
 
