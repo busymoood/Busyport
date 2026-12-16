@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-16
+
+### Added
+
+- Added a BusyGo installer that prompts for the workspace directory and creates `~/.config/devbox/config` plus `.ai.env`; `busygo.sh` now loads saved `DEVBOX_*` paths with environment overrides, and the installation flow is documented in both READMEs. (48ddc8b)
+- Added macOS and WSL support with platform-specific defaults and SSH agent forwarding options: direct `SSH_AUTH_SOCK` mount on Linux and native Docker in WSL, the Docker Desktop socket via `DEVBOX_SSH_AGENT=1` on macOS, and the Busyport relay via `DEVBOX_SSH_AGENT=relay` or `DEVBOX_SSH_RELAY` with `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` for custom agents such as Bitwarden. (96a9d44)
+- Added an `improve-english` action and `busyport-improve-english` role for selection-based copyediting of technical prose, with selection context exposed, Neovim integration updated, and the workflow documented. (caebf9c)
+- Added a Neovim keymap to format the current file with Make. (9986a1d)
+- Added a plugin spec for rust-analyzer to prefer the rustup toolchain shim from `CARGO_HOME/bin`, falling back to the executable on `PATH`; documented in the README. (8e22612)
+- Added a retrying apt-install script for Docker image builds. (1c3c8c6)
+
+### Changed
+
+- Updated site install instructions for Linux, macOS, and WSL to use the `busygo` command. (ace23c4, 0a2a9ae)
+- Isolated OpenCode service registration per container with an anonymous volume at `~/.local/state/opencode`, while keeping sessions in `devbox-home`; documented the split in `AGENTS.md` and the README. (bb0a8a7)
+- CI workflow now logs out of Docker Hub to allow anonymous image pulls. (d8022e1)
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
