@@ -16,6 +16,22 @@ The devcontainer wiring (state volumes, host Docker socket, `SSH_AUTH_SOCK`, boo
 
 ## Quickstart
 
+### BusyGo (macOS and Linux)
+
+With Docker running and `flock` installed (`brew install flock` on macOS,
+`util-linux` on Linux), run:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
+busygo start
+busygo shell
+```
+
+Choose your projects directory when prompted. BusyGo mounts it at `/workspace`
+in a persistent container. See [BusyGo setup](script/README.md) for configuration
+and SSH forwarding. For a per-project dev container, follow the steps below.
+
 ### 1. `.devcontainer/devcontainer.json`
 
 The image is **self-describing**: its `devcontainer.metadata` label already
