@@ -5,7 +5,31 @@
 [Linux](#start-on-linux), [macOS with Docker Desktop](#start-on-macos), or
 [WSL](#start-on-wsl).
 
-## Download
+## Install
+
+Start Docker and install `flock` (`brew install flock` on macOS, `util-linux`
+on Linux). Run this command or use `bash script/install.sh` from a checkout:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash
+export PATH="$HOME/.local/bin:$PATH"
+busygo start
+busygo shell
+```
+
+Add the `PATH` line to your shell profile if needed. The installer asks for
+your projects directory (default `~/devbox/workspaces`). Without a terminal,
+it accepts the default. It also creates `~/devbox/host-share` and an empty
+`~/.config/devbox/.ai.env` with mode `600` if missing.
+
+The three paths are saved in `~/.config/devbox/config` as `KEY=value` lines.
+Use literal absolute paths without quotes, even for paths containing spaces.
+Exported `DEVBOX_WORKSPACE`, `DEVBOX_HOST_HOME` and `DEVBOX_ENV_FILE` override
+the file and supply the initial defaults. Rerunning the installer refreshes
+BusyGo and keeps existing configuration and credentials. After changing paths
+or `.ai.env`, run `busygo recreate` to apply them to an existing container.
+
+## Manual download (optional)
 
 ```bash
 mkdir -p "$HOME/.local/bin"
@@ -16,7 +40,7 @@ chmod +x "$HOME/.local/bin/busygo"
 
 Repeat the download to update the script itself.
 
-## Configure the workspace
+## Configure the workspace manually
 
 Choose the macOS or Linux directory that contains your projects as
 `DEVBOX_WORKSPACE`. This example creates `~/devbox/workspaces` for projects and
@@ -71,12 +95,13 @@ configure the container; you do not need to export them on the host. The
 Mac's shell, so putting it in `.ai.env` has no effect on the launcher's choice
 of socket.
 
-Add any `export` lines you use to your host shell's startup file to reuse the
+For a manual setup without `~/.config/devbox/config`, add the `export` lines
+you use to your host shell's startup file to reuse the
 same paths in future sessions, especially when replacing the container. If you
 set `DEVBOX_ENV_FILE` explicitly, it must point to a readable file. On macOS,
 without an explicit path, BusyGo skips the default file if it is missing.
 
-| Variable | Linux default | macOS default | Purpose |
+| Variable | Linux fallback without config | macOS fallback without config | Purpose |
 | --- | --- | --- | --- |
 | `DEVBOX_WORKSPACE` | `/opt/devbox/workspaces` | `~/devbox/workspaces` | Host directory mounted at `/workspace` |
 | `DEVBOX_HOST_HOME` | `/home/ubuntu` | `~/devbox/host-share` | Host directory mounted read-write at `/host-home` |

@@ -32,6 +32,7 @@ First run:
   Make sure Docker works without sudo and install flock (util-linux on Linux,
   brew install flock on macOS). Then run busygo start and busygo shell.
 
+  Environment variables override ~/.config/devbox/config and platform defaults.
   DEVBOX_WORKSPACE is mounted at /workspace. DEVBOX_HOST_HOME is mounted
   read-write at /host-home. On macOS their defaults are ~/devbox/workspaces
   and ~/devbox/host-share; on Linux they are /opt/devbox/workspaces and
@@ -171,6 +172,18 @@ case "$command" in
   shell|logs) ;;
   *) error "unknown command: $command (see $0 help)." ;;
 esac
+
+# Treat paths as literal data, never as shell commands.
+config="$HOME/.config/devbox/config"
+if [[ -f $config ]]; then
+  while IFS= read -r line || [[ -n $line ]]; do
+    case "$line" in
+      DEVBOX_WORKSPACE=*) DEVBOX_WORKSPACE=${DEVBOX_WORKSPACE:-${line#*=}} ;;
+      DEVBOX_HOST_HOME=*) DEVBOX_HOST_HOME=${DEVBOX_HOST_HOME:-${line#*=}} ;;
+      DEVBOX_ENV_FILE=*) DEVBOX_ENV_FILE=${DEVBOX_ENV_FILE:-${line#*=}} ;;
+    esac
+  done < "$config"
+fi
 
 host_os=$(uname -s)
 if [[ $host_os == Darwin ]]; then
