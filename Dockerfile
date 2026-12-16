@@ -25,7 +25,8 @@ USER root
 #   - neovim/lua/plugins/clangd.lua uses /usr/bin/clangd (mason = false,
 #     because Mason cannot install clangd on aarch64);
 #   - neovim/lua/plugins/conform.lua formats C/C++ with clang-format.
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
+    sh /tmp/apt-install.sh \
     curl \
     wget \
     git \
@@ -49,7 +50,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     jq \
     python3 \
     sudo \
-  && rm -rf /var/lib/apt/lists/* \
   && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
   && clangd --version | head -1 \
   && clang-format --version
@@ -88,7 +88,8 @@ RUN set -eux; \
 # CLI + compose/buildx plugins only: no dockerd runs in the container. The CLI
 # reaches the host daemon through the bind-mounted /var/run/docker.sock.
 # Official Docker apt repo, multi-arch via dpkg --print-architecture.
-RUN set -eux; \
+RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
+    set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     install -m 0755 -d /etc/apt/keyrings; \
     curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
@@ -97,10 +98,8 @@ RUN set -eux; \
     . /etc/os-release; \
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" \
       > /etc/apt/sources.list.d/docker.list; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends \
+    sh /tmp/apt-install.sh \
       docker-ce-cli docker-compose-plugin docker-buildx-plugin; \
-    rm -rf /var/lib/apt/lists/*; \
     docker --version; \
     docker compose version; \
     docker buildx version
