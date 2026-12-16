@@ -23,6 +23,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Stale runner credentials can block even public Docker Hub pulls.
+      - name: Use anonymous Docker Hub pulls
+        run: docker logout
+
       - name: Setup QEMU (amd64/arm64 emulation)
         uses: docker/setup-qemu-action@v4
 
