@@ -49,7 +49,7 @@ main() {
       workspace=${answer:-$workspace}
     fi
     case "$workspace" in
-      '~/'*) workspace="$HOME/${workspace:2}" ;;
+      \~/*) workspace="$HOME/${workspace:2}" ;;
       /*) ;;
       *) workspace="$PWD/$workspace" ;;
     esac
@@ -71,7 +71,7 @@ main() {
   printf 'Installed %s/busygo\n\nGet started:\n' "$bin"
   case ":$PATH:" in
     *":$bin:"*) ;;
-    *) printf '  export PATH="$HOME/.local/bin:$PATH"\n' ;;
+    *) printf "  export PATH=\"\$HOME/.local/bin:\$PATH\"\n" ;;
   esac
   printf '  busygo start\n  busygo shell\n'
 }

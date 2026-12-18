@@ -1,6 +1,6 @@
 # devbox — Portable development environment (terminal-first)
 # Multi-arch: linux/amd64 + linux/arm64
-FROM ubuntu:24.04
+FROM ubuntu:24.04 AS base
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV LANG=C.UTF-8 SHELL=/usr/bin/zsh
@@ -11,48 +11,25 @@ ENV EDITOR=nvim VISUAL=nvim
 # Keep Git's global configuration in the devbox-home volume.
 ENV GIT_CONFIG_GLOBAL=/home/dev/.local/gitconfig
 
-# Docker CLI (Docker-outside-of-Docker): no daemon in the container, the CLI
-# talks to the host daemon through the bind-mounted /var/run/docker.sock.
-ENV DOCKER_HOST=unix:///var/run/docker.sock
-
 # Marker used by the baked zshrc to distinguish the image from the macOS host.
 ENV DEVBOX_CONTAINER=1
 
 USER root
 
 # --- Base system tools -------------------------------------------------------
-# clangd + clang-format are required by the NeoVim config:
-#   - neovim/lua/plugins/clangd.lua uses /usr/bin/clangd (mason = false,
-#     because Mason cannot install clangd on aarch64);
-#   - neovim/lua/plugins/conform.lua formats C/C++ with clang-format.
 RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
     sh /tmp/apt-install.sh \
     curl \
-    wget \
     git \
-    gnupg \
     zsh \
     tmux \
     less \
     ripgrep \
-    fd-find \
-    fzf \
-    build-essential \
-    clangd \
-    clang-format \
-    unzip \
-    xz-utils \
     openssh-client \
     socat \
     iproute2 \
     netbase \
-    ca-certificates \
-    jq \
-    python3 \
-    sudo \
-  && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
-  && clangd --version | head -1 \
-  && clang-format --version
+    ca-certificates
 
 # --- "dev" user --------------------------------------------------------------
 # Keep UID/GID 1000 for existing volumes. Ubuntu 24.04 reserves them for its
@@ -60,7 +37,18 @@ RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
 RUN set -eux; \
     if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi; \
     groupadd --gid 1000 dev; \
-    useradd --uid 1000 --gid dev --create-home --shell "$SHELL" dev; \
+    useradd --uid 1000 --gid dev --create-home --shell "$SHELL" dev
+
+COPY --chmod=0755 devbox-agent-relay /usr/local/bin/devbox-agent-relay
+
+FROM base AS tools
+ENV DOCKER_HOST=unix:///var/run/docker.sock
+RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
+    sh /tmp/apt-install.sh wget gnupg fd-find fzf build-essential clangd clang-format \
+      unzip xz-utils jq python3 sudo \
+    && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
+    && clangd --version && clang-format --version
+RUN set -eux; \
     printf 'dev ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/dev; \
     chmod 0440 /etc/sudoers.d/dev; \
     visudo -c
@@ -161,6 +149,7 @@ RUN set -eux; \
     ln -sf /opt/devbox-config/lazygit/config.yml /home/dev/.config/lazygit/config.yml; \
     chown -R dev:dev /opt/devbox-config
 
+FROM base AS editor
 # --- NeoVim (official multi-arch binary) ------------------------------------
 # Use a versioned release URL to avoid unauthenticated GitHub API requests.
 RUN set -eux; \
@@ -179,6 +168,30 @@ RUN set -eux; \
     mv "/opt/nvim-linux-${NVIM_ARCH}" /opt/nvim; \
     ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim; \
     rm /tmp/nvim.tar.gz
+
+# Pin the matching French dictionary and suggestion index across Vim mirrors.
+RUN set -eu; \
+    SPELL_DIR=/opt/nvim/share/nvim/runtime/spell; \
+    mkdir -p "$SPELL_DIR"; \
+    cd "$SPELL_DIR"; \
+    fetch_spell() { \
+      for mirror in ftp.nluug.nl vim.mirror.garr.it www.mirrorservice.org; do \
+        echo "Fetching $1 from $mirror"; \
+        if curl -fsSL --connect-timeout 5 --max-time 30 -o "$1" \
+             "https://${mirror}/pub/vim/runtime/spell/$1" \
+           && printf '%s  %s\n' "$2" "$1" | sha256sum -c -; then \
+          return 0; \
+        fi; \
+      done; \
+      echo "No Vim mirror supplied a verified $1" >&2; \
+      return 1; \
+    }; \
+    fetch_spell fr.utf-8.spl abfb9702b98d887c175ace58f1ab39733dc08d03b674d914f56344ef86e63b61; \
+    fetch_spell fr.utf-8.sug 0294bc32b42c90bbb286a89e23ca3773b7ef50eff1ab523b1513d6a25c6b3f58
+
+FROM tools AS ide
+COPY --from=editor /opt/nvim /opt/nvim
+RUN ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim
 
 # These grammar revisions match neovim/lazy-lock.json's nvim-treesitter
 # parser table. Ship the AI Actions parsers even before LazyVim's first run.
@@ -246,29 +259,9 @@ RUN set -eux; \
     rm /tmp/aichat /tmp/aichat.tar.gz; \
     aichat --version
 
-# --- French spell dictionaries -----------------------------------------------
-# NeoVim only ships English (en.utf-8.spl). Without fr.utf-8.spl, setting
-# `spelllang=fr` triggers a "Download spell file?" prompt at startup.
-# Vim publishes dictionaries on its official mirror (not on GitHub).
-RUN set -eux; \
-    SPELL_DIR=/opt/nvim/share/nvim/runtime/spell; \
-    mkdir -p "$SPELL_DIR"; \
-    for f in fr.utf-8.spl fr.utf-8.sug; do \
-      curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-        -o "${SPELL_DIR}/${f}" "https://ftp.nluug.nl/pub/vim/runtime/spell/${f}"; \
-      test -s "${SPELL_DIR}/${f}"; \
-    done; \
-    ls -l "$SPELL_DIR"
-
 # --- Bootstrap + SSH agent relay --------------------------------------------
 COPY onstart.sh /tmp/onstart.sh
 RUN install -m 0755 /tmp/onstart.sh /usr/local/bin/onstart && rm /tmp/onstart.sh
-
-# SSH agent relay: direct mount (native Docker) or TCP relay (Docker Desktop,
-# where a non-Docker Unix socket cannot be mounted).
-COPY devbox-agent-relay /tmp/devbox-agent-relay
-RUN install -m 0755 /tmp/devbox-agent-relay /usr/local/bin/devbox-agent-relay \
-  && rm /tmp/devbox-agent-relay
 
 # Copy only the versioned AIChat files; credentials are supplied at runtime.
 COPY aichat/config.yaml /opt/devbox-config/aichat/config.yaml
