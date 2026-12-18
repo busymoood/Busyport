@@ -20,4 +20,5 @@ for _, group in ipairs({ icons.kinds, icons.by_extension, icons.by_bookmark_type
   for key in pairs(group) do group[key] = "·" end
 end
 require("notes.navigation")
+require("notes.links")
 require("notes.home")
