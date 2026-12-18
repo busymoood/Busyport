@@ -184,6 +184,17 @@ Choose your projects directory when prompted. BusyGo mounts it at `/workspace`
 in a persistent container. See the [BusyGo guide](script/README.md) for its
 `.ai.env` location, SSH forwarding and updates.
 
+### BusyGo Note
+
+Run `busygo note` on the host. Enter the absolute path of your existing notes
+repository on first use. BusyGo opens Zsh in `/notes` in a separate container.
+Run `nvim` and press `Space nf` to open a note or `Space nn` to create one.
+
+The `:notes` image includes Neovim with Obsidian navigation, relative line numbers
+and a distraction-free writing mode, plus Git, Zsh and tmux. Press `Space`
+and pause to see the shortcuts. Your Markdown files stay on the host. See the
+[notes guide](script/README.md#busygo-note) for shortcuts and configuration.
+
 ## VPS / Raspberry Pi
 
 Use the same image on a Linux VPS or a 64-bit Raspberry Pi. For SSH forwarding,
