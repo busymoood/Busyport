@@ -1,8 +1,22 @@
 -- Exercise the IDE's rustup selection without downloading LazyVim plugins.
-local opts = { servers = {} }
-dofile(vim.fn.stdpath("config") .. "/lua/plugins/rust.lua").opts(nil, opts)
-local server = assert(opts.servers.rust_analyzer, "IDE did not find rust-analyzer")
-assert(server.mason == false, "expected the rustup proxy, not Mason")
+local opts = { server = {} }
+local config = vim.fn.stdpath("config") .. "/lua/plugins/rust.lua"
+local spec = dofile(config)
+assert(spec[1] == "mrcjkb/rustaceanvim")
+spec.opts(nil, opts)
+local server = opts.server
+assert(server.cmd[1] == vim.fs.joinpath(vim.env.CARGO_HOME, "bin", "rust-analyzer"), "expected the rustup proxy")
+
+-- The standard image keeps its nvim-lspconfig integration.
+vim.env.DEVBOX_RUST = nil
+local standard = dofile(config)
+vim.env.DEVBOX_RUST = "1"
+assert(standard[1] == "neovim/nvim-lspconfig")
+local standard_opts = { servers = {} }
+standard.opts(nil, standard_opts)
+assert(standard_opts.servers.rust_analyzer.cmd[1] == server.cmd[1])
+assert(standard_opts.servers.rust_analyzer.mason == false)
+
 vim.cmd.edit("src/main.rs")
 vim.bo.filetype = "rust"
 local buf = vim.api.nvim_get_current_buf()
