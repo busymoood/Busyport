@@ -73,7 +73,7 @@ main() {
     *":$bin:"*) ;;
     *) printf "  export PATH=\"\$HOME/.local/bin:\$PATH\"\n" ;;
   esac
-  printf '  busygo start\n  busygo shell\n\nOther profiles:\n  busygo note\n'
+  printf '  busygo start\n  busygo shell\n\nOther profiles:\n  busygo rust\n  busygo note\n'
 }
 
 main
