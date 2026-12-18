@@ -38,6 +38,29 @@ assert(vim.wait(5000, function()
   return vim.api.nvim_buf_get_name(0) == path
 end), "search did not reopen the saved note")
 assert(picked and vim.wo.wrap and vim.bo.filetype == "markdown")
+local sent
+local send = vim.api.nvim_ui_send
+vim.api.nvim_ui_send = function(data) sent = data end
+local function check_copy(keys, expected)
+  sent = nil
+  vim.api.nvim_feedkeys(vim.keycode(keys), "xt", false)
+  assert(sent == "\027]52;c;" .. vim.base64.encode(expected) .. "\027\\", "Unexpected clipboard: " .. tostring(sent))
+  assert(vim.fn.mode() == "n")
+end
+local url = "https://example.org/a?b=c#section"
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "café test", "suite", "[site](" .. url .. ")", url .. ".", "[[Note]]" })
+check_copy("gg0<Space>y", "café test")
+check_copy("gg0v3l<Space>y", "café")
+check_copy("ggVj<Space>y", "café test\nsuite")
+for _, row in ipairs({ 3, 4 }) do
+  check_copy(row .. "G0l<Space>ny", url)
+  vim.api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+  local marks = vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces()["notes.web_link"], 0, -1, { details = true })
+  assert(#marks == 1 and marks[1][4].url == url, vim.inspect(marks))
+end
+vim.api.nvim_ui_send = send
+vim.api.nvim_win_set_cursor(0, { 5, 2 })
+assert(vim.fn.maparg("<CR>", "n", false, true).callback():find("follow_link"))
 assert(vim.v.errmsg == "", vim.v.errmsg)
 vim.fn.delete(path)
 vim.fn.writefile({ "ok" }, "/tmp/nvim-test/passed")

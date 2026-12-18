@@ -109,9 +109,24 @@ In normal mode, press Space and pause to see the available shortcuts.
 | `Ctrl-S` | Save in normal or insert mode |
 | `Space nn` / `Space nd` | New note / daily note |
 | `Space nb` / `Space nl` | Backlinks / outgoing links |
+| `Enter` | Follow a note link or highlight a web link for clicking |
+| `Ctrl-o` | Jump back after following a note link |
+| `Space ny` | Copy the web URL under the cursor |
+| `Space y` | Copy the visual selection or current line to the system clipboard |
 | `Space nt` / `Space no` | Tags / table of contents |
 | `Space nr` | Rename a note and update references |
 | `Space z` | Toggle centered writing mode (up to 85 columns) |
+
+On macOS, select text with `v` (or lines with `V`), press `Space y`, then
+paste with `Cmd-V` in any app. In normal mode `Space y` copies the current
+line. Regular `y` stays inside Neovim. If the clipboard does not change,
+check that your terminal supports and allows OSC 52 clipboard writes.
+
+On an HTTP(S) URL or its Markdown label, press `Enter`, then use your
+terminal's link gesture (often Ctrl-click or Cmd-click) on the underlined
+link to open it locally. `Space ny` sends the URL to your local clipboard.
+This also works over SSH when your terminal and any multiplexer support
+OSC 8 (links) and allow OSC 52 (clipboard writes).
 
 Notes use Gruvbox Dark with native Markdown highlighting. Line numbers are relative
 to the cursor, with the current line numbered absolutely. Zen mode hides them.
