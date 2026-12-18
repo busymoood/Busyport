@@ -11,6 +11,7 @@ require("obsidian").setup({
   legacy_commands = false,
   workspaces = { { name = "notes", path = vim.env.OBSIDIAN_VAULT_PATH } },
   picker = { name = "mini.pick" },
+  completion = { min_chars = 1, match_case = false },
   ui = { enable = false },
   footer = { enabled = false },
 })
@@ -21,4 +22,5 @@ for _, group in ipairs({ icons.kinds, icons.by_extension, icons.by_bookmark_type
 end
 require("notes.navigation")
 require("notes.links")
+require("notes.completion")
 require("notes.home")

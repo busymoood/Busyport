@@ -131,6 +131,13 @@ OSC 8 (links) and allow OSC 52 (clipboard writes).
 Notes use Gruvbox Dark with native Markdown highlighting. Line numbers are relative
 to the cursor, with the current line numbered absolutely. Zen mode hides them.
 
+In insert mode, type `[[` and the first letter of a note name to see matching
+notes. Use `Ctrl-N` / `Ctrl-P` to select, `Enter` to insert the link, or `Ctrl-E`
+to dismiss the suggestions. This also works inside an existing `[[]]` pair.
+Links with aliases appear as `[[appartement]]` while reading. Insert mode
+reveals the full link on the current line, e.g. `[[1796241944-GLZV|appartement]]`.
+The file keeps the target so backlinks still work.
+
 Inside a note, press `s`, type a few characters, then press the label beside
 your target to jump there. `Esc` cancels. Flash also enhances `f`, `F`, `t`
 and `T`. Use `S` for Tree-sitter selection, `r` after an operator for a remote
