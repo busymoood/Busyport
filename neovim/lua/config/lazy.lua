@@ -18,6 +18,7 @@ require("lazy").setup({
   spec = {
     -- add LazyVim and import its plugins
     { "LazyVim/LazyVim", import = "lazyvim.plugins" },
+    { import = "lazyvim.plugins.extras.lang.rust", enabled = vim.env.DEVBOX_RUST == "1" },
     -- import/override with your plugins
     { import = "plugins" },
   },

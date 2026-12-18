@@ -362,7 +362,7 @@ LABEL devcontainer.metadata='[{"remoteUser":"dev","mounts":["source=devbox-home,
 
 # Rust inherits the complete IDE. Keep rustup's proxies outside the cache volumes.
 FROM ${RUST_BASE} AS rust
-ENV CARGO_HOME=/home/dev/.cargo RUSTUP_HOME=/home/dev/.rustup
+ENV DEVBOX_RUST=1 CARGO_HOME=/home/dev/.cargo RUSTUP_HOME=/home/dev/.rustup
 ENV PATH="${CARGO_HOME}/bin:${PATH}"
 RUN set -eux; \
     case "$(dpkg --print-architecture)" in \

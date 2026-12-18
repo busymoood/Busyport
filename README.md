@@ -264,7 +264,12 @@ The workspace and named volumes survive recreation.
 
 ## Editor settings
 
-**Rust:** The `:rust` image includes `rust-analyzer`. On the standard image,
+**Rust:** Only the `:rust` image enables LazyVim's Rust extra (`DEVBOX_RUST=1`).
+The extra loads `crates.nvim` when you open `Cargo.toml`.
+It shows available updates from crates.io. Place the cursor on a dependency
+and press `<leader>ca` to see available actions. In `.rs` files, `rustaceanvim`
+manages `rust-analyzer` and provides `:RustLsp runnables` for running targets.
+The `:rust` image includes `rust-analyzer`. On the standard image,
 install Rust and `rust-analyzer` in your project environment. Neovim prefers
 the rustup shim in `CARGO_HOME/bin` to respect `rust-toolchain.toml`.
 
