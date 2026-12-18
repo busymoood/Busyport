@@ -59,7 +59,7 @@
 export PATH="$HOME/.local/bin:$PATH"</code></pre>
         <button id="copy-command" type="button" hidden>Copy command</button>
       </div>
-      <p id="copy-status" role="status"></p>
+      <p class="copy-status" role="status"></p>
       <p>On first install, choose your projects directory or press Enter to use <code>~/devbox/workspaces</code>. The installer places BusyGo in <code>~/.local/bin</code> and saves your settings in <code>~/.config/devbox/config</code>. Rerun it to update BusyGo while keeping your settings.</p>
       <p>Add the <code>export PATH</code> line to your shell profile if needed for future sessions.</p>
     </section>
@@ -88,6 +88,31 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre>
       </ol>
       <p>See the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md">BusyGo guide</a> for SSH agent forwarding, platform-specific setup, and optional <code>.ai.env</code> settings.</p>
     </section>
+    <section class="maintenance" aria-labelledby="maintenance-title">
+      <h2 id="maintenance-title">Reinstall &amp; Uninstall</h2>
+      <details>
+        <summary>Reinstall BusyGo</summary>
+        <p>Run the installer again on your Docker host. It replaces the BusyGo executable and keeps your settings, credentials, and projects.</p>
+        <div class="command-panel">
+          <span class="prompt" aria-hidden="true">$</span>
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash</code></pre>
+          <button type="button" hidden>Copy command</button>
+        </div>
+        <p class="copy-status" role="status"></p>
+      </details>
+      <details>
+        <summary>Uninstall BusyGo</summary>
+        <p>Save your work, then run these commands on your Docker host to stop the main devbox and remove the BusyGo executable. Your projects, settings, Docker containers, and volumes stay on disk.</p>
+        <p>If you also use Rust or Note, run <code>busygo rust stop</code> or <code>busygo note stop</code> first.</p>
+        <div class="command-panel">
+          <span class="prompt" aria-hidden="true">$</span>
+          <pre><code>busygo stop
+rm -f "$HOME/.local/bin/busygo"</code></pre>
+          <button type="button" hidden>Copy commands</button>
+        </div>
+        <p class="copy-status" role="status"></p>
+      </details>
+    </section>
   </main>
 
   <footer class="site-footer frame">
@@ -95,19 +120,20 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre>
     <a href="https://github.com/busymoood/Busyport">View source <span aria-hidden="true">↗</span></a>
   </footer>
   <script>
-    const copyButton = document.querySelector('#copy-command');
-    const command = document.querySelector('#download-command');
-    const copyStatus = document.querySelector('#copy-status');
-
     if (navigator.clipboard?.writeText) {
-      copyButton.hidden = false;
-      copyButton.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(command.textContent);
-          copyStatus.textContent = 'Command copied.';
-        } catch {
-          copyStatus.textContent = 'Select the command and copy it manually.';
-        }
+      document.querySelectorAll('.command-panel').forEach(panel => {
+        const button = panel.querySelector('button');
+        const command = panel.querySelector('code');
+        const status = panel.nextElementSibling;
+        button.hidden = false;
+        button.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(command.textContent);
+            status.textContent = 'Copied to clipboard.';
+          } catch {
+            status.textContent = 'Select the text and copy it manually.';
+          }
+        });
       });
     }
   </script>

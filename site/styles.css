@@ -299,8 +299,7 @@ button {
 
 button:hover { background: #502239; }
 .primary-link:active, button:active { transform: translateY(1px); }
-#copy-status { min-height: 1.4rem; margin: .35rem 0 0; font-size: .875rem; }
-.download #copy-status { color: var(--orange); }
+p.copy-status { min-height: 1.4rem; margin: .35rem 0 0; font-size: .875rem; color: var(--orange); }
 .prerequisites { margin: .8rem 0 0; font-size: .875rem; }
 
 .quickstart { padding-block: clamp(3.25rem, 7vw, 6rem); }
@@ -333,6 +332,21 @@ button:hover { background: #502239; }
   background: var(--background);
   color: var(--orange);
 }
+
+.maintenance { padding-bottom: clamp(3.25rem, 7vw, 6rem); }
+.maintenance details {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.maintenance summary {
+  padding-block: 1rem;
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.maintenance summary::marker, .maintenance summary:hover { color: var(--orange); }
+.maintenance summary + p { margin-top: 0; }
+.maintenance .command-panel { margin-inline: 0; }
 
 .site-footer {
   border-top: 1px solid var(--line);
