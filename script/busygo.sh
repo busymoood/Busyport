@@ -9,6 +9,12 @@ BusyGo — Run the Busyport devbox on Linux or macOS with Docker Desktop.
 
 Usage: bash busygo.sh [COMMAND [ARGS...]]
 
+Rust:
+  rust                       Start or resume the Rust IDE and open Zsh.
+  rust COMMAND [ARGS...]     Manage it with start, stop, restart, status, shell,
+                             logs, update or recreate. DEVBOX_RUST_WORKSPACE
+                             overrides DEVBOX_WORKSPACE for this profile.
+
 Notes:
   note                       Start or resume the notes container and open Zsh.
   note COMMAND [ARGS...]     Manage notes separately with start, stop, restart,
@@ -90,7 +96,7 @@ prepare_container() {
   fi
 
   if [[ $host_os == Darwin ]]; then
-    if [[ $profile == ide ]]; then
+    if [[ $profile != note ]]; then
       mkdir -p "$workspace" "$host_home" || return 1
     fi
     case "${DEVBOX_SSH_AGENT:-}" in
@@ -117,6 +123,7 @@ prepare_container() {
 
 create_container() {
   local image=$1
+  local rust_mounts=()
 
   # With nounset, macOS Bash 3.2 needs guarded expansions for empty arrays.
   if [[ $profile == note ]]; then
@@ -127,9 +134,17 @@ create_container() {
       "$image" sleep infinity
     return
   fi
+  if [[ $profile == rust ]]; then
+    rust_mounts=(
+      -v devbox-rust-toolchains:/home/dev/.rustup
+      -v devbox-rust-registry:/home/dev/.cargo/registry
+      -v devbox-rust-git:/home/dev/.cargo/git
+    )
+  fi
   docker create --name "$name" --restart unless-stopped --pull never \
-    -v devbox-local:/home/dev/.local \
-    -v devbox-docker:/home/dev/.docker \
+    -v "$name-local:/home/dev/.local" \
+    -v "$name-docker:/home/dev/.docker" \
+    ${rust_mounts[@]+"${rust_mounts[@]}"} \
     -v /var/run/docker.sock:/var/run/docker.sock \
     -v "$workspace:/workspace" \
     -v "$host_home:/host-home" \
@@ -199,12 +214,16 @@ name=devbox
 workdir=/workspace
 default_tag=latest
 connect=false
-if [[ ${1:-} == note ]]; then
+if [[ ${1:-} == note || ${1:-} == rust ]]; then
+  profile=$1
   shift
-  profile=note
-  name=devbox-note
-  workdir=/notes
-  default_tag=notes
+  name=devbox-$profile
+  if [[ $profile == note ]]; then
+    workdir=/notes
+    default_tag=notes
+  else
+    default_tag=rust
+  fi
   if (( $# == 0 )); then connect=true; fi
 fi
 container_filter="name=^/${name}$"
@@ -219,6 +238,9 @@ case "$command" in
     exit 0
     ;;
   switch)
+    if [[ $profile == rust || ${1:-} == rust || ${1:-} == rust-* ]]; then
+      error 'use busygo rust to run the dedicated Rust image.'
+    fi
     if [[ $profile == note || ${1:-} == notes || ${1:-} == notes-* ]]; then
       error 'use busygo note to run the dedicated notes image.'
     fi
@@ -241,6 +263,7 @@ if [[ -f $config ]]; then
   while IFS= read -r line || [[ -n $line ]]; do
     case "$line" in
       DEVBOX_WORKSPACE=*) DEVBOX_WORKSPACE=${DEVBOX_WORKSPACE:-${line#*=}} ;;
+      DEVBOX_RUST_WORKSPACE=*) DEVBOX_RUST_WORKSPACE=${DEVBOX_RUST_WORKSPACE:-${line#*=}} ;;
       DEVBOX_NOTES_WORKSPACE=*) DEVBOX_NOTES_WORKSPACE=${DEVBOX_NOTES_WORKSPACE:-${line#*=}} ;;
       DEVBOX_HOST_HOME=*) DEVBOX_HOST_HOME=${DEVBOX_HOST_HOME:-${line#*=}} ;;
       DEVBOX_ENV_FILE=*) DEVBOX_ENV_FILE=${DEVBOX_ENV_FILE:-${line#*=}} ;;
@@ -257,6 +280,10 @@ else
   workspace=${DEVBOX_WORKSPACE:-/opt/devbox/workspaces}
   host_home=${DEVBOX_HOST_HOME:-/home/ubuntu}
   env_file=${DEVBOX_ENV_FILE:-"$HOME/Projects/.ai.env"}
+fi
+if [[ $profile == rust ]]; then
+  workspace=${DEVBOX_RUST_WORKSPACE:-$workspace}
+  [[ $workspace == /* ]] || error 'DEVBOX_RUST_WORKSPACE must be an absolute path.'
 fi
 env_options=()
 ssh_options=()

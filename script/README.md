@@ -29,6 +29,47 @@ the file and supply the initial defaults. Rerunning the installer refreshes
 BusyGo and keeps existing configuration and credentials. After changing paths
 or `.ai.env`, run `busygo recreate` to apply them to an existing container.
 
+## BusyGo Rust
+
+`busygo rust` starts or resumes `devbox-rust` and opens Zsh in `/workspace`.
+It can run alongside `devbox` and `devbox-note`. It uses the IDE's workspace,
+host share, `.ai.env`, SSH forwarding and Docker socket. To use a different
+projects directory, set `DEVBOX_RUST_WORKSPACE` to its absolute path in
+`~/.config/devbox/config` or export it before starting.
+
+```bash
+busygo rust start
+busygo rust shell
+busygo rust shell rustup show
+busygo rust status
+busygo rust stop
+busygo rust update     # Pull the image
+busygo rust recreate   # Apply changed paths or environment settings
+```
+
+The image includes rustup, stable rustc, Cargo, rust-analyzer, rust-src,
+rustfmt and Clippy. LazyVim downloads its plugins on first use. Open a file
+in a Cargo project and use `:LspInfo` to check the attached server. Try
+`cargo fmt`, `cargo clippy` and `cargo test` from the project directory.
+
+The Rust container has separate editor state and Docker credentials.
+Docker seeds `devbox-rust-toolchains` from the image on first use. Existing
+volumes keep their toolchains across image updates. Run
+`busygo rust shell rustup update stable --no-self-update` to upgrade stable.
+Projects pinning another toolchain can list `rust-analyzer`, `rust-src`,
+`rustfmt` and `clippy` in `rust-toolchain.toml` under `[toolchain].components`.
+Additional toolchains and dependencies require network access on first use.
+The `devbox-rust-registry` and `devbox-rust-git` volumes persist Cargo's
+dependency caches. Binaries installed with `cargo install` stay in the
+container and must be reinstalled after recreation.
+
+To try a local build before publication, run on the host from the checkout:
+
+```bash
+docker build --target rust -t ghcr.io/busymoood/docker-ide:rust .
+bash script/busygo.sh rust
+```
+
 ## BusyGo Note
 
 Run `busygo note` from the host to create or resume `devbox-note` and open

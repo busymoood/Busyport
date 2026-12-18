@@ -184,6 +184,24 @@ Choose your projects directory when prompted. BusyGo mounts it at `/workspace`
 in a persistent container. See the [BusyGo guide](script/README.md) for its
 `.ai.env` location, SSH forwarding and updates.
 
+### BusyGo Rust
+
+Run `busygo rust` to open a separate IDE container in `/workspace`. It uses
+your usual projects directory unless you set `DEVBOX_RUST_WORKSPACE`.
+The `:rust` image includes stable Rust, Cargo, rust-analyzer, rust-src,
+rustfmt and Clippy. To try it inside the container:
+
+```bash
+cargo new hello
+cd hello
+nvim src/main.rs
+```
+
+For a per-project Dev Container use
+`{ "image": "ghcr.io/busymoood/docker-ide:rust" }`. Both launch methods give
+the IDE access to the host Docker socket. See the [Rust guide](script/README.md#busygo-rust)
+for toolchain updates and persistent caches.
+
 ### BusyGo Note
 
 Run `busygo note` on the host. Enter the absolute path of your existing notes
@@ -246,9 +264,9 @@ The workspace and named volumes survive recreation.
 
 ## Editor settings
 
-**Rust:** Neovim uses `rust-analyzer` when available. Install Rust and
-`rust-analyzer` in your project environment. Busyport prefers the rustup shim
-in `CARGO_HOME/bin` to respect `rust-toolchain.toml`.
+**Rust:** The `:rust` image includes `rust-analyzer`. On the standard image,
+install Rust and `rust-analyzer` in your project environment. Neovim prefers
+the rustup shim in `CARGO_HOME/bin` to respect `rust-toolchain.toml`.
 
 ### Optional: Obsidian vault with `.ai.env`
 
