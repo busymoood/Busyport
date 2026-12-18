@@ -253,41 +253,32 @@ RUN set -eux; \
       rm /tmp/grammar.tar.gz; \
     done
 
-# --- LazyGit (latest stable, official multi-arch binary) --------------------
-# Download via the GitHub API to avoid intermittent releases/latest redirects.
+# --- LazyGit (pinned release, no GitHub API lookup) --------------------------
 RUN set -eux; \
-    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
-    LG_META="$(curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors \
-      https://api.github.com/repos/jesseduffield/lazygit/releases/latest)"; \
-    LG_VERSION="$(printf '%s' "${LG_META}" | jq -r '.tag_name | sub("^v";"")')"; \
+    LG_VERSION=0.68.0; \
     case "$(dpkg --print-architecture)" in \
-      amd64)  LG_ARCH="x86_64" ;; \
-      arm64)  LG_ARCH="arm64"  ;; \
+      amd64) LG_ARCH=x86_64; LG_SHA256=a6d8b2b1e193f5a51cd69d7f33009d38842e57740a38099deb0a2865cd7c58a4 ;; \
+      arm64) LG_ARCH=arm64; LG_SHA256=13b33efd07da18bb72728c794aafbcd5a5f6dd21ad427a235e4edf161660ccce ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
     esac; \
     lg_asset="lazygit_${LG_VERSION}_linux_${LG_ARCH}.tar.gz"; \
-    LG_URL="$(printf '%s' "${LG_META}" \
-      | jq -r --arg n "${lg_asset}" '.assets[] | select(.name == $n) | .url')"; \
-    test -n "${LG_URL}"; \
     curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
-      -H 'Accept: application/octet-stream' -o /tmp/lazygit.tar.gz "${LG_URL}"; \
+      -o /tmp/lazygit.tar.gz "https://github.com/jesseduffield/lazygit/releases/download/v${LG_VERSION}/${lg_asset}"; \
+    echo "${LG_SHA256}  /tmp/lazygit.tar.gz" | sha256sum -c -; \
     tar -C /tmp -xzf /tmp/lazygit.tar.gz lazygit; \
     install /tmp/lazygit /usr/local/bin/lazygit; \
     rm /tmp/lazygit /tmp/lazygit.tar.gz
 
 # --- AIChat (official multi-arch binary) --------------------------------------
 RUN set -eux; \
-    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     case "$(dpkg --print-architecture)" in \
       amd64) AICHAT_ARCH=x86_64; AICHAT_SHA256=6b0cc08c5ceb551dc52bfac2221752f82215be5908c70605d655e9b91ab1557c ;; \
       arm64) AICHAT_ARCH=aarch64; AICHAT_SHA256=eb1cd0948569404c5d9d01c10b32b902e11f8231073315456454dec246bdf26e ;; \
       *) echo "unsupported architecture" >&2; exit 1 ;; \
     esac; \
     AICHAT_ASSET="aichat-v0.30.0-${AICHAT_ARCH}-unknown-linux-musl.tar.gz"; \
-    AICHAT_URL="$(curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
-      https://api.github.com/repos/sigoden/aichat/releases/tags/v0.30.0 \
-      | jq -er --arg n "$AICHAT_ASSET" '.assets[] | select(.name == $n) | .url')"; \
     curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors \
-      -H 'Accept: application/octet-stream' -o /tmp/aichat.tar.gz "$AICHAT_URL"; \
+      -o /tmp/aichat.tar.gz "https://github.com/sigoden/aichat/releases/download/v0.30.0/${AICHAT_ASSET}"; \
     printf '%s  %s\n' "$AICHAT_SHA256" /tmp/aichat.tar.gz | sha256sum -c -; \
     tar -C /tmp -xzf /tmp/aichat.tar.gz aichat; \
     install /tmp/aichat /usr/local/bin/aichat; \

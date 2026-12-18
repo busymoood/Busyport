@@ -61,7 +61,40 @@ end
 vim.api.nvim_ui_send = send
 vim.api.nvim_win_set_cursor(0, { 5, 2 })
 assert(vim.fn.maparg("<CR>", "n", false, true).callback():find("follow_link"))
-assert(vim.v.errmsg == "", vim.v.errmsg)
+
+-- Remove the random note ID before testing a single-letter search.
 vim.fn.delete(path)
+local target = vim.env.OBSIDIAN_VAULT_PATH .. "/Projet test.md"
+assert(vim.fn.filereadable(target) == 0)
+vim.fn.writefile({ "# Projet test" }, target)
+-- feedkeys drains queued input without the idle redraw that fires TextChangedI.
+vim.api.nvim_create_user_command("WaitForNotes", function()
+  vim.cmd("doautocmd TextChangedI")
+  assert(vim.wait(3000, function() return vim.fn.pumvisible() == 1 end), "Missing note suggestions")
+  for _, item in ipairs(vim.fn.complete_info().items) do
+    assert(not item.abbr:find("1796241944-GLZV", 1, true), item.abbr)
+  end
+end, {})
+for _, input in ipairs({ "[[p", "[[]]<Left><Left>proj" }) do
+  local keys = "oVoir " .. input .. "<Cmd>WaitForNotes<CR><C-n><CR><Esc>"
+  vim.api.nvim_feedkeys(vim.keycode(keys), "xt", false)
+  assert(vim.api.nvim_get_current_line() == "Voir [[Projet test]]", vim.api.nvim_get_current_line())
+end
+vim.fn.delete(target)
+local apartment = vim.env.OBSIDIAN_VAULT_PATH .. "/1796241944-GLZV.md"
+assert(vim.fn.filereadable(apartment) == 0)
+vim.fn.writefile({ "---", "id: 1796241944-GLZV", "aliases:", "  - appartement", "---", "# appartement" }, apartment)
+vim.api.nvim_feedkeys(vim.keycode("o[[appar<Cmd>WaitForNotes<CR><C-n><CR><Esc>"), "xt", false)
+assert(vim.api.nvim_get_current_line() == "[[1796241944-GLZV|appartement]]", vim.api.nvim_get_current_line())
+local row = vim.fn.line(".")
+assert(vim.fn.synconcealed(row, 3)[1] == 1, "Wiki target should be hidden")
+assert(vim.fn.synconcealed(row, 19)[1] == 0, "Alias should be visible")
+vim.cmd.write()
+vim.cmd.edit(apartment)
+local backlinks = require("obsidian.api").current_note(0):backlinks()
+assert(#backlinks == 1 and tostring(backlinks[1].path) == path, "Missing backlink")
+vim.fn.delete(path)
+vim.fn.delete(apartment)
+assert(vim.v.errmsg == "", vim.v.errmsg)
 vim.fn.writefile({ "ok" }, "/tmp/nvim-test/passed")
 vim.cmd("qa!")
