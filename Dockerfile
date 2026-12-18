@@ -189,6 +189,39 @@ RUN set -eu; \
     fetch_spell fr.utf-8.spl abfb9702b98d887c175ace58f1ab39733dc08d03b674d914f56344ef86e63b61; \
     fetch_spell fr.utf-8.sug 0294bc32b42c90bbb286a89e23ca3773b7ef50eff1ab523b1513d6a25c6b3f58
 
+FROM editor AS notes
+# Install the notes plugins at build time, including only the four mini modules in use.
+RUN set -eux; \
+    plugin() { \
+      repo=$1; revision=$2; sha=$3; shift 3; \
+      dest="/opt/${repo##*/}"; \
+      curl -fsSL --retry 5 --retry-all-errors -o /tmp/plugin.tar.gz \
+        "https://codeload.github.com/${repo}/tar.gz/${revision}"; \
+      echo "$sha  /tmp/plugin.tar.gz" | sha256sum -c -; \
+      mkdir "$dest"; \
+      tar -xzf /tmp/plugin.tar.gz --strip-components=1 -C "$dest" "$@"; \
+      rm /tmp/plugin.tar.gz; \
+    }; \
+    plugin obsidian-nvim/obsidian.nvim 15af492b64f4677959fe95008f1d5b782fe1f86a df889d8891117e5b95c3a8f59e675a17ca8ac479f0a710975dabf6e6085781b8; \
+    plugin nvim-mini/mini.nvim e94284c2a9f0aeda0b3f84c2f60b34b871e07ac7 a65321f03ca82f9f103923be30995eb946fc166e8d7efb9f94b5ee520dc7f845 \
+      --wildcards '*/LICENSE' '*/lua/mini/pick.lua' '*/lua/mini/files.lua' '*/lua/mini/clue.lua' '*/lua/mini/statusline.lua' \
+      '*/doc/mini-pick.txt' '*/doc/mini-files.txt' '*/doc/mini-clue.txt' '*/doc/mini-statusline.txt'; \
+    plugin folke/zen-mode.nvim 8564ce6d29ec7554eb9df578efa882d33b3c23a7 101681de22a6fdcb2b0ef3f577a57272929a8fe52d9e88ed3091b008bfba7be3; \
+    plugin folke/flash.nvim 5f0f270fdc7c5b0c21d903ee85b9cb06f2ac636a b381e7b48fb2e1ce89b64d8a8678a1bb52ee56f23400cb338969a57dfe28cc6e; \
+    plugin ellisonleao/gruvbox.nvim 154eb5ff5b96d0641307113fa385eaf0d36d9796 89c22928139dc162ebc9e9a48bfdaea90e5c3a56ce05a0666a07e3f3d6eb029d; \
+    install -d -o dev -g dev /notes /home/dev/.local /home/dev/.config; \
+    touch /home/dev/.zshrc; chown dev:dev /home/dev/.zshrc
+COPY --chown=dev:dev neovim-notes/ /home/dev/.config/nvim/
+COPY --chmod=0755 script/notes-entrypoint.sh /usr/local/bin/notes-entrypoint
+USER dev
+WORKDIR /notes
+ENV OBSIDIAN_VAULT_PATH=/notes
+RUN --network=none --mount=type=bind,source=script/test-notes.lua,target=/tmp/test-notes.lua \
+    XDG_STATE_HOME=/tmp/nvim-test timeout 30 nvim --headless -i NONE -c 'luafile /tmp/test-notes.lua' -c 'cquit' \
+    && test -f /tmp/nvim-test/passed && rm -rf /tmp/nvim-test
+ENTRYPOINT ["/usr/local/bin/notes-entrypoint"]
+CMD ["zsh", "-l"]
+
 FROM tools AS ide
 COPY --from=editor /opt/nvim /opt/nvim
 RUN ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim

@@ -29,6 +29,78 @@ the file and supply the initial defaults. Rerunning the installer refreshes
 BusyGo and keeps existing configuration and credentials. After changing paths
 or `.ai.env`, run `busygo recreate` to apply them to an existing container.
 
+## BusyGo Note
+
+Run `busygo note` from the host to create or resume `devbox-note` and open
+Zsh in `/notes`. The first run prompts for an existing directory and saves
+its absolute path as `DEVBOX_NOTES_WORKSPACE` in `~/.config/devbox/config`.
+You can also export this variable before starting. Use `busygo note recreate`
+after changing the path or SSH settings. On Linux, the directory must be
+writable by UID 1000.
+
+```bash
+busygo note start        # Start in the background
+busygo note shell       # Connect to the running container
+busygo note shell nvim  # Open Neovim directly
+busygo note status
+busygo note stop
+busygo note update      # Pull :notes and replace the container if needed
+```
+
+Run `nvim` for the start screen or `nvim first.md` to open a file directly.
+On the start screen press `n` for a new note, `f` to find one, `s` to search
+text, `d` for today's note, `r` for recent notes, `e` to browse or `q` to quit.
+Run `BUSYPORT_NOTES_HOME=0 nvim` to skip this screen.
+
+In normal mode, press Space and pause to see the available shortcuts.
+
+| Keys | Action |
+| --- | --- |
+| `Space Space` or `Space nf` | Find a note |
+| `Space os` or `Space ns` | Obsidian search |
+| `Space /` | Search Markdown text in the vault |
+| `Space e` | Explore files (`l` to open, `h` for parent, `q` to close) |
+| `Space fr` | Recent notes in this vault |
+| `Space ,` | List open buffers |
+| `H` / `L` | Previous / next buffer |
+| `Space bd` | Close the current buffer |
+| `Space ba` | Close all buffers and return home. Unsaved changes cancel the action; use `:wa` to save all first. |
+| `Ctrl-S` | Save in normal or insert mode |
+| `Space nn` / `Space nd` | New note / daily note |
+| `Space nb` / `Space nl` | Backlinks / outgoing links |
+| `Space nt` / `Space no` | Tags / table of contents |
+| `Space nr` | Rename a note and update references |
+| `Space z` | Toggle centered writing mode (up to 85 columns) |
+
+Notes use Gruvbox Dark with native Markdown highlighting. Line numbers are relative
+to the cursor, with the current line numbered absolutely. Zen mode hides them.
+
+Inside a note, press `s`, type a few characters, then press the label beside
+your target to jump there. `Esc` cancels. Flash also enhances `f`, `F`, `t`
+and `T`. Use `S` for Tree-sitter selection, `r` after an operator for a remote
+action, or `R` in visual or operator-pending mode for Tree-sitter search.
+On the start screen, `s` still searches the vault.
+
+In a picker, type to filter, use `Ctrl-N` / `Ctrl-P` to move, `Tab`
+to preview, `Enter` to select and `Esc` to cancel. The image bundles
+`obsidian.nvim`, `flash.nvim`, `gruvbox.nvim`, four mini.nvim modules, `zen-mode.nvim`
+and French and English spell checking. No plugin downloads are needed at startup.
+
+The only project mount is your notes directory. BusyGo skips `.ai.env`,
+`/host-home`, Docker credentials and the Docker socket. Git uses the same
+SSH forwarding options as the devbox (Linux agent socket, or on macOS
+`DEVBOX_SSH_AGENT=1` or `DEVBOX_SSH_AGENT=relay`). Set your Git identity
+inside the container with `git config --global user.name` and `user.email`.
+The separate `devbox-note-local` volume keeps this configuration and Neovim
+state. Commits and pushes are manual.
+
+To try a local build before publication, run these from the checkout on the host:
+
+```bash
+docker build --target notes -t ghcr.io/busymoood/docker-ide:notes .
+bash script/busygo.sh note
+```
+
 ## Manual download (optional)
 
 ```bash

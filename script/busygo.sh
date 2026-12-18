@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-name=devbox
 repository=ghcr.io/busymoood/docker-ide
-container_filter="name=^/${name}$"
 
 usage() {
   cat <<'EOF'
 BusyGo — Run the Busyport devbox on Linux or macOS with Docker Desktop.
 
 Usage: bash busygo.sh [COMMAND [ARGS...]]
+
+Notes:
+  note                       Start or resume the notes container and open Zsh.
+  note COMMAND [ARGS...]     Manage notes separately with start, stop, restart,
+                             status, shell, logs, update or recreate.
+                             DEVBOX_NOTES_WORKSPACE is mounted at /notes.
 
 Manage the devbox:
   start                      Start the container, or create it from :latest.
@@ -57,8 +61,28 @@ error() {
   return 1
 }
 
+prepare_notes() {
+  local save=false
+  if [[ -z ${DEVBOX_NOTES_WORKSPACE:-} ]]; then
+    [[ -t 0 ]] || error 'set DEVBOX_NOTES_WORKSPACE to your notes directory.'
+    read -r -p 'Absolute path to your notes repository: ' DEVBOX_NOTES_WORKSPACE
+    save=true
+  fi
+  workspace=$DEVBOX_NOTES_WORKSPACE
+  if [[ $workspace != /* || ! -d $workspace || $workspace == *$'\n'* ]]; then
+    error "expected an existing absolute notes directory: $workspace"
+    return 1
+  fi
+  if [[ $save == true ]]; then
+    mkdir -p "${config%/*}"
+    printf '\nDEVBOX_NOTES_WORKSPACE=%s\n' "$workspace" >> "$config"
+  fi
+}
+
 prepare_container() {
-  if [[ -f $env_file && -r $env_file ]]; then
+  if [[ $profile == note ]]; then
+    prepare_notes
+  elif [[ -f $env_file && -r $env_file ]]; then
     env_options=(--env-file "$env_file")
   elif [[ $host_os != Darwin || -n ${DEVBOX_ENV_FILE:-} || -e $env_file || -L $env_file ]]; then
     error "environment file not found or unreadable: $env_file"
@@ -66,7 +90,9 @@ prepare_container() {
   fi
 
   if [[ $host_os == Darwin ]]; then
-    mkdir -p "$workspace" "$host_home" || return 1
+    if [[ $profile == ide ]]; then
+      mkdir -p "$workspace" "$host_home" || return 1
+    fi
     case "${DEVBOX_SSH_AGENT:-}" in
       1)
         local agent_socket=/run/host-services/ssh-auth.sock
@@ -93,6 +119,14 @@ create_container() {
   local image=$1
 
   # With nounset, macOS Bash 3.2 needs guarded expansions for empty arrays.
+  if [[ $profile == note ]]; then
+    docker create --name "$name" --restart unless-stopped --pull never \
+      -v devbox-note-local:/home/dev/.local \
+      --mount "type=bind,source=$workspace,target=/notes" \
+      ${ssh_options[@]+"${ssh_options[@]}"} \
+      "$image" sleep infinity
+    return
+  fi
   docker create --name "$name" --restart unless-stopped --pull never \
     -v devbox-local:/home/dev/.local \
     -v devbox-docker:/home/dev/.docker \
@@ -149,6 +183,31 @@ replace_container() {
   docker rm "$current_id" >/dev/null
 }
 
+open_shell() {
+  local exec_options=(-i)
+  if (( $# == 0 )); then
+    set -- zsh
+  fi
+  if [[ -t 0 && -t 1 ]]; then
+    exec_options+=(-t)
+  fi
+  exec docker exec "${exec_options[@]}" -w "$workdir" "$name" "$@"
+}
+
+profile=ide
+name=devbox
+workdir=/workspace
+default_tag=latest
+connect=false
+if [[ ${1:-} == note ]]; then
+  shift
+  profile=note
+  name=devbox-note
+  workdir=/notes
+  default_tag=notes
+  if (( $# == 0 )); then connect=true; fi
+fi
+container_filter="name=^/${name}$"
 command=${1:-start}
 if (( $# > 0 )); then
   shift
@@ -160,6 +219,9 @@ case "$command" in
     exit 0
     ;;
   switch)
+    if [[ $profile == note || ${1:-} == notes || ${1:-} == notes-* ]]; then
+      error 'use busygo note to run the dedicated notes image.'
+    fi
     if [[ $# != 1 || ! ${1:-} =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
       error "usage: $0 switch TAG (e.g. dev-jfi)"
     fi
@@ -179,6 +241,7 @@ if [[ -f $config ]]; then
   while IFS= read -r line || [[ -n $line ]]; do
     case "$line" in
       DEVBOX_WORKSPACE=*) DEVBOX_WORKSPACE=${DEVBOX_WORKSPACE:-${line#*=}} ;;
+      DEVBOX_NOTES_WORKSPACE=*) DEVBOX_NOTES_WORKSPACE=${DEVBOX_NOTES_WORKSPACE:-${line#*=}} ;;
       DEVBOX_HOST_HOME=*) DEVBOX_HOST_HOME=${DEVBOX_HOST_HOME:-${line#*=}} ;;
       DEVBOX_ENV_FILE=*) DEVBOX_ENV_FILE=${DEVBOX_ENV_FILE:-${line#*=}} ;;
     esac
@@ -223,16 +286,20 @@ case "$command" in
       docker start "$current_id"
     else
       prepare_container
-      image="$repository:latest"
+      image="$repository:$default_tag"
       if ! docker image inspect "$image" >/dev/null 2>&1; then
         docker pull "$image"
       fi
       create_and_start "$image"
       printf 'Started %s with %s.\n' "$name" "$image"
     fi
+    if [[ $connect == true ]]; then
+      exec 9<&-
+      open_shell
+    fi
     ;;
   update|switch|recreate)
-    image="$repository:latest"
+    image="$repository:$default_tag"
     current_image=
     if [[ -n $current_id ]]; then
       current_image=$(docker container inspect --format '{{.Config.Image}}' "$current_id")
@@ -272,16 +339,7 @@ case "$command" in
     case "$command" in
       stop|restart) docker "$command" "$current_id" ;;
       logs) docker logs "$@" "$current_id" ;;
-      shell)
-        if (( $# == 0 )); then
-          set -- zsh
-        fi
-        exec_options=(-i)
-        if [[ -t 0 && -t 1 ]]; then
-          exec_options+=(-t)
-        fi
-        exec docker exec "${exec_options[@]}" -w /workspace "$current_id" "$@"
-        ;;
+      shell) open_shell "$@" ;;
     esac
     ;;
 esac
