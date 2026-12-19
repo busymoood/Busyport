@@ -1,13 +1,18 @@
 mod args;
+mod docker;
+mod profile;
 
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::ExitCode;
+use std::process::{ExitCode, ExitStatus, Stdio};
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use args::Action;
+use docker::{create_and_start, docker, query, shell};
+use profile::Settings;
 
 fn lock(home: &Path) -> Result<File> {
     let dir = home.join(".config/devbox");
@@ -30,23 +35,86 @@ fn lock(home: &Path) -> Result<File> {
 fn run() -> Result<()> {
     let mut args = env::args_os();
     let program = args.next().context("missing executable name")?;
-    let (_, action) = args::parse(&program.to_string_lossy(), args.collect())?;
+    let program = program.to_string_lossy();
+    let (profile, action) = args::parse(&program, args.collect())?;
     if action == Action::Help {
         print!("{}", include_str!("help.txt"));
         return Ok(());
     }
     let home = env::var_os("HOME").context("HOME is unset")?;
-    let _guard = action
-        .mutates()
-        .then(|| lock(Path::new(&home)))
-        .transpose()?;
-    bail!("command not yet ported")
+    let home = Path::new(&home);
+    if matches!(action, Action::Uninstall { .. }) {
+        let _guard = lock(home)?;
+        bail!("uninstall not yet ported");
+    }
+    let settings = Settings::load(home, profile)?;
+    let guard = action.mutates().then(|| lock(home)).transpose()?;
+    let name = profile.name();
+    let filter = format!("name=^/{name}$");
+    let id = query(&["container", "ls", "-aq", "--filter", &filter])?;
+    match action {
+        Action::Status if id.is_empty() => println!("No {name} container found."),
+        Action::Status => docker::run(&mut docker(&[
+            "container",
+            "ls",
+            "-a",
+            "--filter",
+            &filter,
+            "--format",
+            r"table {{.Names}}\t{{.Image}}\t{{.Status}}",
+        ]))?,
+        Action::Start | Action::Connect => {
+            if id.is_empty() {
+                let image = profile.image();
+                let mut create = settings.create_command(&image)?;
+                if !docker(&["image", "inspect", &image])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::null())
+                    .status()?
+                    .success()
+                {
+                    docker::run(&mut docker(&["pull", &image]))?;
+                }
+                create_and_start(&mut create)?;
+                println!("Started {name} with {image}.");
+            } else {
+                docker::run(&mut docker(&["start", &id]))?;
+            }
+            if action == Action::Connect {
+                drop(guard);
+                return shell(profile, vec![]);
+            }
+        }
+        Action::Update | Action::Switch(_) | Action::Recreate => {
+            bail!("replacement not yet ported")
+        }
+        other => {
+            ensure!(
+                !id.is_empty(),
+                "no {name} container found; run {program} start first."
+            );
+            match other {
+                Action::Shell(args) => return shell(profile, args),
+                Action::Logs(args) => docker::run(docker(&["logs"]).args(args).arg(id))?,
+                Action::Stop => docker::run(&mut docker(&["stop", &id]))?,
+                Action::Restart => docker::run(&mut docker(&["restart", &id]))?,
+                _ => unreachable!("command already handled"),
+            }
+        }
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
+            if let Some(status) = error.downcast_ref::<ExitStatus>() {
+                let code = status
+                    .code()
+                    .unwrap_or_else(|| 128 + status.signal().unwrap_or(1));
+                return ExitCode::from(u8::try_from(code).unwrap_or(1));
+            }
             eprintln!("Error: {error:#}");
             ExitCode::FAILURE
         }
