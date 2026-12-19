@@ -31,13 +31,12 @@ jobs:
           cargo +stable clippy --locked --all-targets --all-features -- -D warnings
           cargo +stable test --locked
           cargo +stable build --locked
-      - name: Check command parsing
+      - name: Run the same contract against Rust
         env:
           BUSYGO_BIN: ${{ github.workspace }}/cli/target/debug/busygo-rs
         run: |
-          python3 -B tests/busygo/test_contract.py \
-            Contract.test_help_aliases_do_not_call_docker \
-            Contract.test_bad_arguments_fail_before_docker
+          python3 -B tests/busygo/test_contract.py
+          bash script/test-busygo-uninstall.sh
   msrv:
     runs-on: ubuntu-24.04
     steps:
