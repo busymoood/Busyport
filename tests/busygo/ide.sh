@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Only for disposable GitHub-hosted Docker runners.
 set -euo pipefail
+trap 'echo "::error file=tests/busygo/ide.sh,line=$LINENO::IDE check failed (exit $?)"' ERR
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
-docker image inspect ghcr.io/busymoood/docker-ide:latest >/dev/null
+image=ghcr.io/busymoood/docker-ide:latest
+docker image inspect "$image" >/dev/null
 if docker container inspect devbox >/dev/null 2>&1 ||
    [[ -n $(docker volume ls -q --filter 'name=^devbox-(local|docker)$') ]]; then
   echo 'Refusing to use existing IDE resources.' >&2
@@ -34,8 +36,10 @@ busygo shell sh -es <<'SH'
   test "$BUSYGO_TEST" = second
   test -f ~/.local/marker
 SH
+docker tag "$image" busygo-test:ide
 busygo uninstall <<< y
 docker volume inspect devbox-local >/dev/null
+docker tag busygo-test:ide "$image"
 busygo start
 busygo shell test -f /home/dev/.local/marker
 busygo uninstall --purge <<< PURGE

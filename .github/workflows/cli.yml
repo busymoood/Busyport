@@ -67,8 +67,11 @@ jobs:
           load latest 75210d82a150dbc12d70e9fcb33c10b427f50b5e2797c83a7c47e25d050ed2cc
           load notes 46d382040e54a3a03c423a067e88b60b6af440ac775b2974093110096e34aad4
           load rust 6635804bd599a06bd408732cc60a2b6bad16f45e58e43fcab06484cfe9152725
-      - name: Exercise all profiles
-        run: |
-          bash tests/busygo/ide.sh
-          bash script/test-busygo-note.sh
-          bash script/test-busygo-rust.sh
+      - name: Exercise IDE
+        run: bash tests/busygo/ide.sh
+      - name: Exercise Notes
+        if: ${{ !cancelled() }}
+        run: bash script/test-busygo-note.sh
+      - name: Exercise Rust
+        if: ${{ !cancelled() }}
+        run: bash script/test-busygo-rust.sh

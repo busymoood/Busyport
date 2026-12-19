@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run on a clean Docker host with a locally built :rust image.
 set -euo pipefail
+trap 'echo "::error file=script/test-busygo-rust.sh,line=$LINENO::Rust check failed (exit $?)"' ERR
 
 docker image inspect ghcr.io/busymoood/docker-ide:rust >/dev/null
 if docker container inspect devbox-rust >/dev/null 2>&1 ||
@@ -30,6 +31,9 @@ busygo status | grep devbox-rust
 busygo shell cargo new --vcs none hello
 busygo shell sh -ec 'cd hello && cargo run --offline && touch ~/.cargo/registry/marker ~/.rustup/marker'
 test -f "$tmp/Rust Projects/hello/src/main.rs"
+# Cargo creates nested directories as UID 1000. Let a runner with another UID
+# clean up the temporary project after the container has been removed.
+busygo shell find hello -type d -exec chmod a+rwx '{}' +
 busygo stop
 busygo start
 busygo recreate
