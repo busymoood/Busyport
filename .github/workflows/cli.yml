@@ -19,13 +19,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install Bash lock utility
-        if: runner.os == 'macOS'
-        run: brew install flock
-      - name: Check Bash reference
-        run: |
-          python3 -B tests/busygo/test_contract.py
-          bash script/test-busygo-uninstall.sh
       - name: Check Rust CLI
         working-directory: cli
         run: |
@@ -95,23 +88,19 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
-        cli: [bash, rust]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        if: matrix.cli == 'rust'
         with:
           name: busygo-linux-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}.tar.gz
           skip-decompress: true
       - uses: actions/download-artifact@v8
-        if: matrix.cli == 'rust'
         with:
           name: SHA256SUMS
           skip-decompress: true
       - name: Verify and extract the published candidate
-        if: matrix.cli == 'rust'
         run: |
           sha256sum --check --ignore-missing SHA256SUMS
           tar -xzf busygo-linux-*.tar.gz -C "$RUNNER_TEMP"

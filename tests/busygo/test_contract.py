@@ -47,11 +47,7 @@ class Contract(unittest.TestCase):
         tools = self.home / "bin"
         tools.mkdir()
         # An allowlist makes a missing fake Docker fail closed, even on a devbox.
-        for name in ("bash", "cat", "flock", "mkdir", "uname"):
-            path = shutil.which(name)
-            if not path:
-                self.fail(f"Missing test prerequisite: {name}")
-            (tools / name).symlink_to(path)
+        (tools / "cat").symlink_to(shutil.which("cat"))
         (tools / "python3").symlink_to(sys.executable)
         shutil.copyfile(ROOT / "tests/busygo/docker.py", tools / "docker")
         (tools / "docker").chmod(0o700)
@@ -61,12 +57,7 @@ class Contract(unittest.TestCase):
         }
         if "LLVM_PROFILE_FILE" in os.environ:
             self.env["LLVM_PROFILE_FILE"] = os.environ["LLVM_PROFILE_FILE"]
-        if os.environ.get("BUSYGO_BIN"):
-            self.env["BUSYGO_BIN"] = str(Path(os.environ["BUSYGO_BIN"]).resolve())
-        else:
-            # v1.4.0 locks the script inode, even across unrelated test homes.
-            (self.home / "script").mkdir()
-            shutil.copyfile(ROOT / "script/busygo.sh", self.home / "script/busygo.sh")
+        self.binary = str(Path(os.environ["BUSYGO_BIN"]).resolve())
         self.config = self.home / ".config/devbox/config"
         self.config.parent.mkdir(parents=True)
         self.env_file = self.home / "private.env"
@@ -93,7 +84,7 @@ class Contract(unittest.TestCase):
             if reply is not None:
                 os.write(master, (reply + "\n").encode())
         result = subprocess.run(
-            ["bash", ROOT / "tests/busygo/run.sh", *args], cwd=self.home, env=self.env,
+            [self.binary, *args], cwd=self.home, env=self.env,
             stdin=stdin, stdout=stdout, stderr=subprocess.PIPE, text=True, timeout=10,
         )
         actual = [json.loads(line) for line in calls.read_text().splitlines()]
@@ -129,9 +120,9 @@ class Contract(unittest.TestCase):
             with self.subTest(args=args):
                 self.check_cli(args, code=1, err=f"Error: {message}\n")
         self.check_cli(["unknown"], code=1,
-                       err=f"Error: unknown command: unknown (see {self.executable()} help).\n")
+                       err=f"Error: unknown command: unknown (see {self.binary} help).\n")
         self.check_cli(["switch", "../bad"], code=1,
-                       err=f"Error: usage: {self.executable()} switch TAG (e.g. dev-jfi)\n")
+                       err=f"Error: usage: {self.binary} switch TAG (e.g. dev-jfi)\n")
 
     def test_status_missing_and_present(self):
         self.check_cli(["status"], [lookup(result="")], out="No devbox container found.\n")
@@ -177,18 +168,17 @@ class Contract(unittest.TestCase):
             self.check_cli(["status"], [lookup(result="")], out="No devbox container found.\n")
         self.check_cli(["start"], [lookup(), docker("start", OLD)])
 
-    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "requires both BusyGo executables")
-    def test_bash_and_rust_exclude_each_other_while_waiting_for_confirmation(self):
-        bash = ["bash", ROOT / "script/busygo.sh"]
-        rust = [self.env["BUSYGO_BIN"]]
-        for owner, contender in ((bash, rust), (rust, bash)):
+    def test_separate_installations_share_lock_while_waiting_for_confirmation(self):
+        copy = self.home / "another busygo"
+        shutil.copy2(self.binary, copy)
+        for owner, contender in ((self.binary, copy), (copy, self.binary)):
             with self.subTest(owner=owner):
                 steps = [
                     docker("container", "ls", "-aq", "--no-trunc", "--filter", "name=^/devbox$"),
                     docker("image", "ls", "--no-trunc", "--format", "{{.ID}}", IDE, out="sha256:a"),
                 ]
                 (self.home / "replies").write_text(json.dumps(steps))
-                with subprocess.Popen([*owner, "uninstall"], cwd=self.home, env=self.env,
+                with subprocess.Popen([owner, "uninstall"], cwd=self.home, env=self.env,
                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE) as proc:
                     try:
@@ -196,7 +186,7 @@ class Contract(unittest.TestCase):
                             selector.register(proc.stdout, selectors.EVENT_READ)
                             self.assertTrue(selector.select(timeout=5), "no uninstall plan")
                             self.assertIn(b"Local image:", proc.stdout.readline())
-                        other = subprocess.run([*contender, "stop"], cwd=self.home, env=self.env,
+                        other = subprocess.run([contender, "stop"], cwd=self.home, env=self.env,
                                                capture_output=True, timeout=5)
                         self.assertEqual(other.returncode, 1)
                         self.assertEqual(other.stderr, b"Error: another command is already running.\n")
@@ -257,25 +247,6 @@ class Contract(unittest.TestCase):
             lookup(), inspect("Config.Image", IDE), docker("pull", IDE, code=125, err="offline\n"),
         ], code=125, err="offline\n")
 
-    @unittest.skipIf(os.environ.get("BUSYGO_BIN"), "legacy Bash defaults")
-    def test_platform_defaults_without_installer(self):
-        for key in ("DEVBOX_WORKSPACE", "DEVBOX_HOST_HOME", "DEVBOX_ENV_FILE"):
-            del self.env[key]
-        mounts = self.ide_mounts()[:6]
-        if sys.platform == "darwin":
-            mounts += ["-v", f"{self.home}/devbox/workspaces:/workspace",
-                       "-v", f"{self.home}/devbox/host-share:/host-home"]
-        else:
-            default_env = self.home / "Projects/.ai.env"
-            default_env.parent.mkdir()
-            default_env.touch()
-            mounts += ["-v", "/opt/devbox/workspaces:/workspace", "-v", "/home/ubuntu:/host-home",
-                       "--env-file", str(default_env)]
-        self.check_cli(["start"], [
-            lookup(result=""), docker("image", "inspect", IDE),
-            create("devbox", mounts, IDE, out=NEW), docker("start", NEW),
-        ], out=f"Started devbox with {IDE}.\n")
-
     def fresh_home(self):
         for key in ("DEVBOX_WORKSPACE", "DEVBOX_HOST_HOME", "DEVBOX_ENV_FILE"):
             del self.env[key]
@@ -283,7 +254,6 @@ class Contract(unittest.TestCase):
         self.workspace = str(self.home / "devbox/workspaces")
         self.env_file = self.config.parent / ".ai.env"
 
-    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
     def test_first_start_asks_once_and_keeps_notes(self):
         self.fresh_home()
         self.config.write_text("DEVBOX_NOTES_WORKSPACE=/my notes")
@@ -303,7 +273,6 @@ class Contract(unittest.TestCase):
         self.check_cli(["start"], steps, reply="ignored", out=f"Started devbox with {IDE}.\n")
         self.assertEqual(self.config.read_text(), saved)
 
-    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
     def test_new_noninteractive_defaults_and_resume(self):
         self.fresh_home()
         self.check_cli(["start"], [lookup(), docker("start", OLD)], reply="ignored")
@@ -315,7 +284,6 @@ class Contract(unittest.TestCase):
         self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
         self.assertTrue(Path(self.workspace).is_dir())
 
-    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
     def test_init_edit_and_show_without_docker(self):
         self.fresh_home()
         self.env_file.write_text("TOKEN=do-not-display\n")
@@ -331,7 +299,6 @@ class Contract(unittest.TestCase):
         self.env["EDITOR"] = "cat"
         self.check_cli(["config", "edit"], out=before.decode())
 
-    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
     def test_setup_rejects_bad_path_and_checks_docker_first(self):
         self.fresh_home()
         self.check_cli(["start"], [docker("container", "ls", "-aq", "--filter",
@@ -412,7 +379,7 @@ class Contract(unittest.TestCase):
             lookup(), inspect("Config.Image", IDE), inspect("Image", "sha256:a"),
             docker("image", "inspect", "--format", "{{.Id}}", IDE, out="sha256:b"),
         ], code=1, err="Error: the local tag has changed; run " +
-            self.executable() + " update to deploy the new image.\n")
+            self.binary + " update to deploy the new image.\n")
 
     def test_recreate_and_update_recheck_image_before_replacement(self):
         for action in ("recreate", "update"):
@@ -436,9 +403,6 @@ class Contract(unittest.TestCase):
         self.check_cli(["switch", "main"], [
             lookup(), inspect("Config.Image", IDE), docker("pull", f"{REPO}:main"),
         ], code=1, err=f"Error: environment file not found or unreadable: {self.env_file}\n")
-
-    def executable(self):
-        return self.env.get("BUSYGO_BIN", "script/busygo.sh")
 
     def test_switch_removes_old_container_only_after_start(self):
         image = f"{REPO}:dev-jfi"

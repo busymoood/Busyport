@@ -19,20 +19,17 @@ unset SSH_AUTH_SOCK
 mkdir -p "$DEVBOX_WORKSPACE" "$DEVBOX_HOST_HOME"
 chmod 1777 "$DEVBOX_WORKSPACE"
 echo BUSYGO_TEST=first > "$DEVBOX_ENV_FILE"
-busygo() { bash tests/busygo/run.sh "$@"; }
-if [[ -n ${BUSYGO_BIN:-} ]]; then
-  # Migrate an existing Bash installation, including the saved paths.
-  mkdir -p "$HOME/.config/devbox"
-  printf 'DEVBOX_WORKSPACE=%s\nDEVBOX_HOST_HOME=%s\nDEVBOX_ENV_FILE=%s\n' \
-    "$DEVBOX_WORKSPACE" "$DEVBOX_HOST_HOME" "$DEVBOX_ENV_FILE" > "$HOME/.config/devbox/config"
-  bash script/busygo.sh start
-  previous=$(docker inspect -f '{{.Id}}' devbox)
-  bash script/busygo.sh stop
-  env -u DEVBOX_WORKSPACE -u DEVBOX_HOST_HOME -u DEVBOX_ENV_FILE "$BUSYGO_BIN" start
-  test "$previous" = "$(docker inspect -f '{{.Id}}' devbox)"
-else
-  busygo
-fi
+busygo() { "${BUSYGO_BIN:?}" "$@"; }
+# Reproduce a stopped v1 installation without keeping a second CLI.
+mkdir -p "$HOME/.config/devbox"
+printf 'DEVBOX_WORKSPACE=%s\nDEVBOX_HOST_HOME=%s\nDEVBOX_ENV_FILE=%s\n' \
+  "$DEVBOX_WORKSPACE" "$DEVBOX_HOST_HOME" "$DEVBOX_ENV_FILE" > "$HOME/.config/devbox/config"
+previous=$(docker create --name devbox --restart unless-stopped --pull never \
+  -v devbox-local:/home/dev/.local -v devbox-docker:/home/dev/.docker \
+  -v /var/run/docker.sock:/var/run/docker.sock -v "$DEVBOX_WORKSPACE:/workspace" \
+  -v "$DEVBOX_HOST_HOME:/host-home" --env-file "$DEVBOX_ENV_FILE" "$image" sleep infinity)
+env -u DEVBOX_WORKSPACE -u DEVBOX_HOST_HOME -u DEVBOX_ENV_FILE "${BUSYGO_BIN:?}" start
+test "$previous" = "$(docker inspect -f '{{.Id}}' devbox)"
 busygo shell sh -es <<'SH'
   test "$PWD" = /workspace
   test -S /var/run/docker.sock
