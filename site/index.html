@@ -15,6 +15,7 @@
     <a class="brand" href="./"><img src="./logo.png" width="32" height="32" alt=""> Busyport</a>
     <nav aria-label="Main navigation">
       <a href="#demarrage">Quickstart</a>
+      <a href="#maintenance">Maintenance</a>
       <a href="https://github.com/busymoood/Busyport">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
@@ -88,11 +89,11 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre>
       </ol>
       <p>See the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md">BusyGo guide</a> for SSH agent forwarding, platform-specific setup, and optional <code>.ai.env</code> settings.</p>
     </section>
-    <section class="maintenance" aria-labelledby="maintenance-title">
+    <section class="maintenance" id="maintenance" aria-labelledby="maintenance-title">
       <h2 id="maintenance-title">Reinstall &amp; Uninstall</h2>
       <details>
-        <summary>Reinstall BusyGo</summary>
-        <p>Run the installer again on your Docker host. It replaces the BusyGo executable and keeps your settings, credentials, and projects.</p>
+        <summary>Update or reinstall BusyGo</summary>
+        <p>If <code>busygo help</code> doesn’t list <code>uninstall</code>, run the installer again on your Docker host. It updates the BusyGo executable and keeps your settings, credentials, and projects.</p>
         <div class="command-panel">
           <span class="prompt" aria-hidden="true">$</span>
           <pre><code>curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash</code></pre>
@@ -101,14 +102,67 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre>
         <p class="copy-status" role="status"></p>
       </details>
       <details>
-        <summary>Uninstall BusyGo</summary>
-        <p>Save your work, then run these commands on your Docker host to stop the main devbox and remove the BusyGo executable. Your projects, settings, Docker containers, and volumes stay on disk.</p>
-        <p>If you also use Rust or Note, run <code>busygo rust stop</code> or <code>busygo note stop</code> first.</p>
+        <summary>Uninstall an environment</summary>
+        <p>Save your work and run one command on your Docker host. Review the list, then type <code>y</code> to confirm or press Enter to cancel.</p>
+        <p>BusyGo stops and removes the selected containers and removes their local image tags when safe. Changes stored only inside a container are lost.</p>
+        <p class="notice"><strong>What stays:</strong> Your projects, notes, BusyGo settings and named Docker volumes. BusyGo reuses those volumes the next time you start the environment.</p>
+        <div class="environments">
+          <div>
+            <h3>Standard IDE</h3>
+            <div class="command-panel">
+              <span class="prompt" aria-hidden="true">$</span>
+              <pre><code>busygo uninstall</code></pre>
+              <button type="button" aria-label="Copy command for the standard IDE" hidden>Copy command</button>
+            </div>
+            <p class="copy-status" role="status"></p>
+          </div>
+          <div>
+            <h3>Rust IDE</h3>
+            <div class="command-panel">
+              <span class="prompt" aria-hidden="true">$</span>
+              <pre><code>busygo rust uninstall</code></pre>
+              <button type="button" aria-label="Copy command for Rust" hidden>Copy command</button>
+            </div>
+            <p class="copy-status" role="status"></p>
+          </div>
+          <div>
+            <h3>Notes</h3>
+            <div class="command-panel">
+              <span class="prompt" aria-hidden="true">$</span>
+              <pre><code>busygo note uninstall</code></pre>
+              <button type="button" aria-label="Copy command for Notes" hidden>Copy command</button>
+            </div>
+            <p class="copy-status" role="status"></p>
+          </div>
+          <div>
+            <h3>All environments</h3>
+            <div class="command-panel">
+              <span class="prompt" aria-hidden="true">$</span>
+              <pre><code>busygo uninstall --all</code></pre>
+              <button type="button" aria-label="Copy command for all environments" hidden>Copy command</button>
+            </div>
+            <p class="copy-status" role="status"></p>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>Uninstall and delete Docker volumes</summary>
+        <p class="notice warning"><strong>Permanent data loss:</strong> Adding <code>--purge</code> deletes the listed volumes, including editor state, saved Docker credentials, Rust toolchains and caches. Projects and notes on the host are safe.</p>
+        <p>For one environment, use its uninstall command with <code>--purge</code>, for example <code>busygo rust uninstall --purge</code>. The command below targets <strong>all three environments</strong>. Review the list and type <code>PURGE</code> to confirm.</p>
         <div class="command-panel">
           <span class="prompt" aria-hidden="true">$</span>
-          <pre><code>busygo stop
-rm -f "$HOME/.local/bin/busygo"</code></pre>
-          <button type="button" hidden>Copy commands</button>
+          <pre><code>busygo uninstall --all --purge</code></pre>
+          <button type="button" aria-label="Copy command to uninstall all environments and delete volumes" hidden>Copy command</button>
+        </div>
+        <p class="copy-status" role="status"></p>
+      </details>
+      <details>
+        <summary>Remove the BusyGo CLI (optional)</summary>
+        <p>Run this last if you no longer need BusyGo. It removes only the launcher installed by the script. Your settings in <code>~/.config/devbox</code> and any remaining Docker resources stay in place.</p>
+        <div class="command-panel">
+          <span class="prompt" aria-hidden="true">$</span>
+          <pre><code>rm -f "$HOME/.local/bin/busygo"</code></pre>
+          <button type="button" aria-label="Copy command to remove the BusyGo CLI" hidden>Copy command</button>
         </div>
         <p class="copy-status" role="status"></p>
       </details>

@@ -29,6 +29,33 @@ the file and supply the initial defaults. Rerunning the installer refreshes
 BusyGo and keeps existing configuration and credentials. After changing paths
 or `.ai.env`, run `busygo recreate` to apply them to an existing container.
 
+## Uninstall
+
+```bash
+busygo uninstall                # Standard IDE
+busygo rust uninstall           # Rust only
+busygo note uninstall           # Notes only
+busygo uninstall --all          # All three
+busygo rust uninstall --purge   # Also delete Rust's named volumes
+busygo uninstall --all --purge  # Delete all three profiles and their named volumes
+```
+
+Save your work first. Review the list and answer `y` to stop and remove the
+selected containers and their local image tags. Press Enter to cancel.
+BusyGo keeps images used by other containers or whose tags have changed.
+If the container is already gone, BusyGo checks only the profile's default
+tag (`latest`, `rust` or `notes`). It never scans for old development tags.
+
+Changes made only inside a container are lost. By default, named volumes
+survive and are reused by `busygo start`, `busygo rust` or `busygo note`.
+Use `--purge` and type `PURGE` to permanently remove the listed volumes,
+including editor state, stored Docker credentials and Rust caches and
+toolchains where applicable. Docker refuses to delete volumes still in use.
+
+Neither mode removes host directories (including projects and notes), the
+BusyGo executable or `~/.config/devbox`. Use `busygo stop` (or `busygo rust
+stop` / `busygo note stop`) to keep the container and image for later.
+
 ## BusyGo Rust
 
 `busygo rust` starts or resumes `devbox-rust` and opens Zsh in `/workspace`.

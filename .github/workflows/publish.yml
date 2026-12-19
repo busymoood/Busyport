@@ -37,6 +37,9 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Test BusyGo uninstall with simulated Docker resources
+        run: bash script/test-busygo-uninstall.sh
+
       - name: Build notes for the runner
         uses: docker/build-push-action@v7
         with:
