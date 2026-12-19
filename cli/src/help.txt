@@ -1,0 +1,57 @@
+BusyGo — Run the Busyport devbox on Linux or macOS with Docker Desktop.
+
+Usage: busygo [COMMAND [ARGS...]]
+
+Rust:
+  rust                       Start or resume the Rust IDE and open Zsh.
+  rust COMMAND [ARGS...]     Manage it with start, stop, restart, status, shell,
+                             logs, update or recreate. DEVBOX_RUST_WORKSPACE
+                             overrides DEVBOX_WORKSPACE for this profile.
+
+Notes:
+  note                       Start or resume the notes container and open Zsh.
+  note COMMAND [ARGS...]     Manage notes separately with start, stop, restart,
+                             status, shell, logs, update or recreate.
+                             DEVBOX_NOTES_WORKSPACE is mounted at /notes.
+
+Manage the devbox:
+  start                      Start the container, or create it from :latest.
+                             This is the default when no command is given.
+  stop                       Stop the container.
+  restart                    Restart it with the same settings.
+  status                     Show the container's image and status.
+  shell [COMMAND [ARGS...]]  Open Zsh in /workspace, or run the given command.
+  logs [OPTIONS]             Show Docker logs (example: logs -f --tail 100).
+  help, -h, --help           Show this help.
+
+Manage the image and configuration:
+  update                     Pull the current tag and replace the container if
+                             the image changed. Uses :latest on a fresh setup.
+  switch TAG                 Pull and switch to TAG (example: switch dev-jfi).
+  recreate                   Replace the container using the same image to
+                             apply new settings or refresh SSH agent forwarding.
+  uninstall [--purge]        Stop and remove the container and its local image.
+                             Use rust uninstall or note uninstall for one variant.
+                             --purge also deletes that profile's named volumes.
+  uninstall --all [--purge]  Uninstall all three profiles after confirmation.
+
+First run:
+  Make sure Docker works without sudo. Then run busygo start and busygo shell.
+
+  Environment variables override ~/.config/devbox/config and platform defaults.
+  DEVBOX_WORKSPACE is mounted at /workspace. DEVBOX_HOST_HOME is mounted
+  read-write at /host-home. On macOS their defaults are ~/devbox/workspaces
+  and ~/devbox/host-share; on Linux they are /opt/devbox/workspaces and
+  /home/ubuntu.
+
+  DEVBOX_ENV_FILE supplies environment variables. It defaults to
+  ~/Projects/.ai.env on Linux (which can be empty). On macOS, BusyGo uses
+  ~/.config/devbox/.ai.env if present.
+
+  On Linux, BusyGo forwards SSH_AUTH_SOCK when it points to an accessible
+  socket. On macOS, set DEVBOX_SSH_AGENT=1 to use Docker Desktop's SSH agent.
+  Use DEVBOX_SSH_AGENT=relay for a custom agent such as Bitwarden when the
+  host-side Busyport relay is running.
+
+  When BusyGo replaces the container, data in volumes and bind-mounted
+  directories is kept. Changes elsewhere in the container are lost.

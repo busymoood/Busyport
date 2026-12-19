@@ -9,6 +9,8 @@ bin/
 .git/
 .gitignore
 .ai.env
+cli/
+tests/
 
 **/.git
 neovim/README.md
