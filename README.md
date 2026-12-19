@@ -4,6 +4,10 @@
   <p>A Docker workspace with Neovim, tmux, Zsh, Lazygit and OpenCode.</p>
 </div>
 
+I made it because I didn't find any suitable solution for myself. But you can check [COMPARISON.md](docs/COMPARISON.md) to see what else exists.
+
+You can check the [ROADMAP.md](docs/ROADMAP.md) to see what's planned for busyport in the future.
+
 ## Install
 
 Start Docker on **macOS (Apple Silicon)** or **Linux (AMD64 or ARM64)**,
