@@ -1,6 +1,7 @@
 mod args;
 mod docker;
 mod profile;
+mod replace;
 
 use std::env;
 use std::fs::{self, File, OpenOptions};
@@ -86,7 +87,7 @@ fn run() -> Result<()> {
             }
         }
         Action::Update | Action::Switch(_) | Action::Recreate => {
-            bail!("replacement not yet ported")
+            replace::replace(&settings, action, &id, &program)?;
         }
         other => {
             ensure!(
