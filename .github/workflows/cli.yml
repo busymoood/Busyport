@@ -1,0 +1,46 @@
+name: BusyGo CLI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Bash lock utility
+        if: runner.os == 'macOS'
+        run: brew install flock
+      - name: Check Bash reference
+        run: |
+          python3 -B tests/busygo/test_contract.py
+          bash script/test-busygo-uninstall.sh
+      - name: Check Rust CLI
+        working-directory: cli
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+          cargo +stable test --locked
+          cargo +stable build --locked
+      - name: Check command parsing
+        env:
+          BUSYGO_BIN: ${{ github.workspace }}/cli/target/debug/busygo-rs
+        run: |
+          python3 -B tests/busygo/test_contract.py \
+            Contract.test_help_aliases_do_not_call_docker \
+            Contract.test_bad_arguments_fail_before_docker
+  msrv:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.89.0 --profile minimal
+      - run: cargo +1.89.0 test --locked --manifest-path cli/Cargo.toml
