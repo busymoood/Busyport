@@ -36,6 +36,7 @@ jobs:
           cargo +stable fmt --check
           cargo +stable clippy --locked --all-targets --all-features -- -D warnings
           cargo +stable test --locked --release
+          RUSTDOCFLAGS="-D warnings" cargo +stable doc --no-deps --document-private-items --locked
           cargo +stable build --locked --release
       - name: Package the native executable
         id: package

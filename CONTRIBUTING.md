@@ -43,8 +43,15 @@ Run these before sending a change:
 cargo fmt --manifest-path cli/Cargo.toml --check
 cargo clippy --locked --manifest-path cli/Cargo.toml --all-targets --all-features -- -D warnings
 cargo test --locked --manifest-path cli/Cargo.toml
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml
 python3 -B -m unittest discover -s ai/actions/tests
 shellcheck tests/busygo/*.sh
+```
+
+To read the API documentation for the internal CLI modules in a browser:
+
+```sh
+cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml --open
 ```
 
 `cargo test` runs the Rust unit tests and the integration tests in

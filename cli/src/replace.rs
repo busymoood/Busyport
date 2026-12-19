@@ -1,3 +1,12 @@
+//! Image updates and safe container replacement.
+//!
+//! `update`, `switch` and `recreate` share the same replacement algorithm:
+//! resolve the target image, decide whether replacement is needed, validate
+//! host settings, stop/rename the old container, create and start the new one,
+//! then remove the old backup. Any failure before the new container starts
+//! triggers a best-effort restoration of the old container's name and running
+//! state.
+
 use std::process::Command;
 
 use anyhow::{Result, bail, ensure};
@@ -6,16 +15,50 @@ use crate::args::Action;
 use crate::docker::{create_and_start, docker, normalize_failure, query, quiet, run};
 use crate::profile::{REPO, Settings};
 
+/// Queries one Docker inspect format field for a container.
+///
+/// # Errors
+///
+/// Returns an error if Docker cannot run, fails, or returns non-UTF-8 output.
 fn inspect(id: &str, format: &str) -> Result<String> {
     query(&["container", "inspect", "--format", format, id])
 }
 
+/// Checks whether a container is running the image currently referenced by a tag.
+///
+/// The container's exact image ID is compared with the local image ID of the
+/// tag. This avoids relying on mutable tag names when deciding whether an
+/// update can simply resume the existing container.
+///
+/// # Errors
+///
+/// Returns an error if either Docker inspect query fails.
 fn same_image(id: &str, image: &str) -> Result<bool> {
     let old = inspect(id, "{{.Image}}")?;
     let local = query(&["image", "inspect", "--format", "{{.Id}}", image])?;
     Ok(old == local)
 }
 
+/// Executes `update`, `switch` or `recreate` for one profile.
+///
+/// `action` determines whether the current tag is pulled (`update`), replaced
+/// by a new tag (`switch`), or reused only if its local ID still matches the
+/// container (`recreate`). `id` is the existing container ID or an empty
+/// string. `program` is the executable name used in actionable error messages.
+///
+/// For `update` and `switch`, a fresh pull that resolves to the container's
+/// existing image resumes the stopped container instead of replacing it. For
+/// `recreate`, a changed local tag is rejected because deploying it would be
+/// an update rather than a settings refresh. A new container is created only
+/// after [`Settings::create_command`] validates all mount and environment
+/// inputs.
+///
+/// # Errors
+///
+/// Returns an error for missing containers on `recreate`, changed image tags,
+/// Docker pull/inspect failures, invalid paths or environment files, or a
+/// failed create/start/rollback. The old container is preserved when
+/// validation fails; writes to mounted data cannot be rolled back.
 pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &str) -> Result<()> {
     let name = settings.profile.name();
     let current = if id.is_empty() {
@@ -55,6 +98,22 @@ pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &
     Ok(())
 }
 
+/// Stops and renames the old container, swaps in a new one, and cleans up.
+///
+/// A running container is stopped first; a stopped one stays stopped. The old
+/// container is renamed to `<name>-backup-<id>` so the new container can take
+/// the profile name. If renaming the old container fails, it is restarted when
+/// it was initially running. If the new container cannot be created or
+/// started, `create_and_start` has already removed any partial new container;
+/// this function renames the old one back and restarts it if it was running.
+/// Only after a successful swap is the old container removed.
+///
+/// # Errors
+///
+/// Returns an error if stopping, renaming, creating, starting or applying the
+/// rollback fails. Rollback failures identify the backup name so it can be
+/// recovered manually. Docker failures already reported by Docker are
+/// normalized to status `1`.
 fn swap(name: &str, id: &str, create: &mut Command) -> Result<()> {
     let running = inspect(id, "{{.State.Running}}")? == "true";
     let backup = format!("{name}-backup-{id}");

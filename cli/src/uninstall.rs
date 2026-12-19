@@ -1,3 +1,11 @@
+//! Uninstall planning and confirmation.
+//!
+//! Uninstall first discovers and prints every resource it would remove, asks
+//! for explicit confirmation, and only then stops/removes containers, deletes
+//! unused local image tags and optionally removes the profile's named volumes.
+//! Host directories, configuration files and unrelated Docker resources are
+//! never selected.
+
 use std::io::{self, Write};
 
 use anyhow::{Context, Result, ensure};
@@ -6,14 +14,32 @@ use crate::args::Profile;
 use crate::docker::{docker, query, quiet, run};
 use crate::profile::REPO;
 
+/// Resources selected for one or more profiles before confirmation.
 #[derive(Default)]
 struct Plan {
+    /// Docker container IDs to stop and remove.
     containers: Vec<String>,
+    /// Local image references paired with their expected image ID.
     images: Vec<(String, String)>,
+    /// Named volumes whose deletion was requested and whose names exist.
     volumes: Vec<&'static str>,
 }
 
 impl Plan {
+    /// Discovers the containers, image tag and volumes belonging to one profile.
+    ///
+    /// Containers are matched by exact name. If a container exists, its
+    /// configured image must belong to the BusyGo registry package and its
+    /// image ID is recorded as the expected ID for the local tag. Images used
+    /// by another tag, changed since inspection, or shared by another container
+    /// are left untracked or skipped later. With `purge`, only named volumes
+    /// from [`Profile::volumes`] that appear in `existing` (the current Docker
+    /// volume list) are added to the plan. Nothing is removed yet.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for Docker query failures, a container using an
+    /// unexpected image reference, or malformed inspect output.
     fn collect(&mut self, profile: Profile, existing: &str) -> Result<()> {
         let name = profile.name();
         let id = query(&[
@@ -61,6 +87,16 @@ impl Plan {
         Ok(())
     }
 
+    /// Prints the plan and asks the user to confirm or cancel.
+    ///
+    /// Returns `true` only for the explicit answer: `PURGE` when purging
+    /// volumes, or `y`/`Y`/`yes` otherwise. EOF, blank input and any other
+    /// answer cancel without removing anything. A warning is printed when the
+    /// selected volumes may be shared with Dev Containers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if writing the prompt or reading stdin fails.
     fn confirmed(&self, purge: bool) -> Result<bool> {
         if self.containers.is_empty() && self.images.is_empty() && self.volumes.is_empty() {
             println!("Nothing to uninstall.");
@@ -96,6 +132,18 @@ impl Plan {
         Ok(confirmed)
     }
 
+    /// Removes the resources previously collected in the plan.
+    ///
+    /// Running containers are stopped before removal. An image is removed only
+    /// if no remaining container uses its image ID and the tag still points to
+    /// the same ID; otherwise it is kept with an explanation. A failed image or
+    /// volume removal does not stop attempts to remove the remaining selected
+    /// resources. The final error reports that at least one removal failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a required Docker inspect/list query fails or if
+    /// any selected image or volume could not be removed.
     fn remove(self) -> Result<()> {
         for id in self.containers {
             if query(&[
@@ -142,6 +190,17 @@ impl Plan {
     }
 }
 
+/// Runs the complete uninstall flow for a selected profile or all profiles.
+///
+/// `profile` is the requested profile. `all` selects IDE, Rust and Notes
+/// together, and `purge` additionally selects existing named volumes. The
+/// caller has already acquired the mutation lock. The plan is fully displayed
+/// before the prompt; if the answer cancels, no Docker resource is changed.
+///
+/// # Errors
+///
+/// Returns an error while inspecting resources, reading confirmation, or
+/// removing a selected resource.
 pub(crate) fn uninstall(profile: Profile, all: bool, purge: bool) -> Result<()> {
     let existing = if purge {
         query(&["volume", "ls", "-q"])?

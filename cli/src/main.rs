@@ -1,3 +1,15 @@
+//! BusyGo is the host-side command-line tool for running Busyport.
+//!
+//! The CLI manages three Docker profiles: the standard IDE, the Rust IDE and
+//! the dedicated Notes workspace. It reads settings from environment variables
+//! and `~/.config/devbox/config`, translates high-level commands into Docker
+//! CLI calls, and keeps user data in bind mounts and named volumes.
+//!
+//! Command-line parsing lives in [`args`], configuration in [`config`],
+//! profile-specific mounts in [`profile`], Docker process helpers in
+//! [`mod@docker`], container replacement in [`replace`] and cleanup in
+//! [`uninstall`].
+
 mod args;
 mod config;
 mod docker;
@@ -17,6 +29,18 @@ use config::Config;
 use docker::{create_and_start, docker, query, shell};
 use profile::Settings;
 
+/// Acquires the per-user lock that serializes mutating BusyGo commands.
+///
+/// The lock file lives at `~/.config/devbox/busygo.lock`. Its parent directory
+/// is created with mode `0700` and the file with mode `0600`. The returned
+/// [`File`] owns the advisory lock: the operating system releases it when the
+/// file is dropped or the process exits, including while a shell is connected
+/// if the caller already dropped the guard.
+///
+/// # Errors
+///
+/// Returns an error if the configuration directory or lock file cannot be
+/// opened, or if another BusyGo process already holds the lock.
 fn lock(home: &Path) -> Result<File> {
     let dir = home.join(".config/devbox");
     fs::DirBuilder::new()
@@ -35,6 +59,18 @@ fn lock(home: &Path) -> Result<File> {
     }
 }
 
+/// Parses the command line, loads settings and executes one BusyGo action.
+///
+/// `--version` and help are handled before requiring `HOME` or starting
+/// Docker. Commands that change containers acquire the shared mutation lock.
+/// Read-only commands (`status`, `shell`, `logs`, `config`) proceed without
+/// it. Starting a new IDE or Rust container for the first time runs the
+/// interactive setup if no workspace has been saved yet.
+///
+/// # Errors
+///
+/// Returns an error for invalid arguments, missing `HOME`, unreadable or
+/// invalid configuration, Docker failures, or unsafe uninstall requests.
 fn run() -> Result<()> {
     let mut args = env::args_os();
     let program = args.next().context("missing executable name")?;
@@ -131,6 +167,10 @@ fn run() -> Result<()> {
     Ok(())
 }
 
+/// Runs the CLI and converts its result into a process exit code.
+///
+/// Docker failures already reported on stderr keep the Docker exit code.
+/// Other errors are printed with the `Error:` prefix and return `1`.
 fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
