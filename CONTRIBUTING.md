@@ -13,6 +13,7 @@ and a static site.
 | `docker/` | `Dockerfile`, image entrypoints and small build/setup utilities |
 | `configs/` | Neovim (IDE and Notes), Lazygit, Zsh and tmux configuration |
 | `ai/` | AIChat configuration/roles and BusyPort AI action runner |
+| `install.sh` | Hosted release installer for the native `busygo` executable |
 | `tests/` | Simulated CLI tests and image integration tests |
 | `docs/` | User guides and architecture notes |
 | `site/` | Static landing page and GitHub Pages assets |
@@ -45,7 +46,7 @@ cargo clippy --locked --manifest-path cli/Cargo.toml --all-targets --all-feature
 cargo test --locked --manifest-path cli/Cargo.toml
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml
 python3 -B -m unittest discover -s ai/actions/tests
-shellcheck tests/busygo/*.sh
+shellcheck install.sh tests/busygo/*.sh
 ```
 
 To read the API documentation for the internal CLI modules in a browser:
@@ -60,6 +61,11 @@ cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml --op
 Docker executable. They never invoke a real Docker daemon. ShellCheck and
 Python are the only extra tools needed for those checks; CI also runs
 `cargo audit` and checks the minimum supported Rust version (1.89.0).
+
+The CI packaging job also runs `install.sh` against the packaged archive using
+`BUSYGO_RELEASE_BASE=file://...` and a temporary `BUSYGO_INSTALL_DIR`, then
+checks the installed `busygo --version`. That override is intended for local
+mirrors and tests; normal installations use the release URL.
 
 To probe a built binary directly with the contract suite, run
 `cargo build --locked --manifest-path cli/Cargo.toml` first, then:
@@ -103,7 +109,7 @@ from `docker/Dockerfile` with `.` as the build context and verifies their
 - `.github/workflows/release.yml`: runs only for tags `v*`. It accepts only a
   stable `cli/Cargo.toml` version that matches `v<version>` and is already on
   `main`, reruns CI, publishes images and creates the GitHub release with the
-  three archives and `SHA256SUMS`.
+  three archives, `SHA256SUMS` and `install.sh`.
 - `.github/workflows/pages.yml`: deploys `site/` from `main` after changes to
   `site/`, the logo or `assets`. The site links to the latest GitHub Release;
   preview downloads are under Actions artifacts.

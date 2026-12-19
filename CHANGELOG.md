@@ -7,13 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add a release `install.sh` that detects the host platform, verifies the
+  matching archive checksum and installs `busygo` in `~/.local/bin` without
+  `sudo`. The README, guides and site document the one-line installation
+  alongside direct archive downloads.
+
 ### Changed
 
 - BusyGo 2 uses one native Rust executable. First launch asks for a projects
   directory. Use `busygo config` to inspect paths and `busygo config edit`
   to change them.
-- Native archives and SHA-256 checksums replace the Bash launcher and installer.
-  Follow the [migration guide](docs/installation.md#coming-from-v1) before upgrading.
+- Native archives and SHA-256 checksums replace the v1 Bash launcher and
+  installer. Follow the [migration guide](docs/installation.md#coming-from-v1)
+  before upgrading.
 - Docker builds now use `docker/Dockerfile` with the repository root as context.
   The three profiles retain their existing images, mounts and volume names.
 

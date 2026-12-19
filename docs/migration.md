@@ -6,9 +6,11 @@ Docker image package, config format and data volumes compatible.
 
 ## User changes
 
-- Use the native `busygo` binary instead of `script/busygo.sh` or
-  `script/install.sh`. Those scripts are retired. Remove old aliases and
-  update shell startup files that call them.
+- Use the native `busygo` binary instead of `script/busygo.sh` or the v1
+  `script/install.sh`. Those scripts are retired. BusyGo 2 publishes a new
+  release `install.sh` that downloads and verifies the Rust executable; see
+  [installation](installation.md). Remove old aliases and update shell startup
+  files that call the `script/` files.
 - `busygo` replaces the earlier `busygo-rs` preview name. Do not keep both
   command names pointing at old versions while modifying containers.
 - First launch of a new installation asks for a projects directory. If an
@@ -43,7 +45,7 @@ See [installation](installation.md), [commands](commands.md) and
 | `aichat/`, `ai-actions/` | `ai/aichat/`, `ai/actions/` |
 | `script/test-*.lua` | `tests/docker/` |
 | `script/test-busygo-*.sh` | `tests/busygo/` |
-| `script/busygo.sh`, `script/install.sh`, `script/README.md` | removed; CLI and docs are under `cli/`, `docs/` |
+| `script/busygo.sh`, `script/install.sh`, `script/README.md` | Rust CLI in `cli/`, release installer `install.sh`, guides in `docs/` |
 
 Docker builds use `docker/Dockerfile` with the repository root as context:
 

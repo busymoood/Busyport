@@ -1,27 +1,53 @@
 # Install BusyGo 2
 
-Download BusyGo and `SHA256SUMS` from the same
-[GitHub Release](https://github.com/busymoood/Busyport/releases). For a change
-that has not been released yet, use the preview builds below.
+BusyGo runs on macOS Apple Silicon (`arm64`) and 64-bit Linux (`x86_64`/AMD64
+or `aarch64`/ARM64), including Raspberry Pi 4/5 with a 64-bit OS and WSL 2.
+macOS Intel and 32-bit ARM are not supported. WSL 2 validation is pending.
 
-## Preview builds
+## Install with the script
 
-Sign in to GitHub and open a successful
-[Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml?query=branch%3Afeat%2Fbusygo-rust).
-Scroll to **Artifacts**. Preview images and downloads expire after 30 days.
+Each [GitHub Release](https://github.com/busymoood/Busyport/releases) includes
+`install.sh`. It detects your platform, downloads the matching archive and
+`SHA256SUMS`, verifies the SHA-256 checksum, and installs `busygo` in
+`~/.local/bin` without `sudo`. It does not touch `~/.config/devbox` or your
+Docker volumes.
 
-## Coming from v1?
+```sh
+curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh
+```
 
-The Bash launcher and the `curl | bash` installer have been retired.
-Remove calls to `script/install.sh` and `script/busygo.sh` from your setup.
-Keep `~/.config/devbox` and your Docker volumes. Do not uninstall or purge.
-`busygo` replaces both the v1 command and the earlier `busygo-rs` preview.
-Avoid running an old launcher while the new one is modifying containers.
+If `~/.local/bin` is not in your `PATH`, the script prints the `export` line
+to add to your shell profile. Open a new shell, then check the installation:
 
-## Choose an archive
+```sh
+busygo --version
+```
 
-Run `uname -sm` in the terminal where you run Docker. WSL 2 validation is pending.
-Download the archive and `SHA256SUMS` from the **same build**.
+Prefer to read the script before running it?
+
+```sh
+curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh -o install.sh
+less install.sh
+sh install.sh
+```
+
+Pin a release or choose another install directory with environment variables:
+
+```sh
+curl -fsSL https://github.com/busymoood/Busyport/releases/download/v2.0.0/install.sh \
+  | BUSYGO_VERSION=v2.0.0 sh
+curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh \
+  | BUSYGO_INSTALL_DIR="$HOME/bin" sh
+```
+
+`BUSYGO_VERSION` defaults to the latest stable release. `BUSYGO_INSTALL_DIR`
+must be an absolute path.
+
+## Manual installation
+
+Download the archive and `SHA256SUMS` from the same
+[GitHub Release](https://github.com/busymoood/Busyport/releases). Run
+`uname -sm` in the terminal where you run Docker and choose the matching file:
 
 | `uname -sm` | Archive |
 | --- | --- |
@@ -33,9 +59,9 @@ Use an empty directory for the two files. Keep the `.tar.gz` archive intact.
 On macOS, if your browser extracted it automatically, download it again
 with automatic extraction disabled.
 
-## Verify and try it
+### Verify and try it
 
-Choose the matching filename below. Stop if the checksum fails.
+Stop if the checksum fails.
 
 ```sh
 archive=busygo-macos-arm64.tar.gz
@@ -49,7 +75,7 @@ On Linux, use `sha256sum -c -` in place of `shasum -a 256 -c -` if needed.
 Docker without starting a container. These binaries use the same Docker
 resources as BusyGo 1. Save your work before switching versions.
 
-## Install or upgrade
+### Install or upgrade
 
 Run these commands from the directory containing the verified `busygo`.
 Keep the previous executable until the new version works on your machine.
@@ -67,7 +93,29 @@ busygo --version
 
 Add the `export` line to your shell profile if needed. To restore the saved
 executable, run `mv "$HOME/.local/bin/busygo.previous" "$HOME/.local/bin/busygo"`.
-This changes only the CLI. `busygo update` updates the container image.
+With `install.sh`, rerun the same command to upgrade; to roll back, install an
+earlier release with `BUSYGO_VERSION=v2.0.0` or restore a saved copy first.
+Upgrading the CLI changes only the executable. `busygo update` updates the
+container image.
+
+## Coming from v1?
+
+The v1 Bash launcher `script/busygo.sh` and v1 installer `script/install.sh`
+are retired. BusyGo 2 replaces them with the Rust executable and the release
+`install.sh` described above. Remove old aliases and startup calls to the
+`script/` files, and keep `~/.config/devbox` and your Docker volumes. Do not
+uninstall or purge. `busygo` replaces both the v1 command and the earlier
+`busygo-rs` preview. Avoid running an old launcher while the new binary is
+modifying containers.
+
+## Preview builds
+
+For a change that has not been released yet, sign in to GitHub and open a
+successful
+[Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml?query=branch%3Afeat%2Fbusygo-rust).
+Scroll to **Artifacts**. Preview images and downloads expire after 30 days.
+`install.sh` only downloads published releases; use the manual installation
+instructions above for preview artifacts.
 
 ## First launch
 
@@ -84,3 +132,4 @@ socket. Only run trusted code in those containers.
 `busygo uninstall` removes the IDE container and its unused image after
 confirmation. See [cleanup options](commands.md#cleanup) for other profiles.
 To remove only the executable installed above, delete `~/.local/bin/busygo`.
+Remove any `PATH` line added to your shell profile if you no longer need it.

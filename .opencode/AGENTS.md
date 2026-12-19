@@ -33,6 +33,7 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 | Path | Role |
 | --- | --- |
 | `cli/` | Rust `busygo` executable, `Cargo.lock`, contract tests in `tests/` |
+| `install.sh` | Hosted release installer, attached to stable releases |
 | `docker/Dockerfile` | Multi-stage build: `base`, `tools`, `editor`, `notes`, `ide`, `rust` |
 | `docker/entrypoints/` | Image entrypoints (`onstart.sh`, `notes-entrypoint.sh`) |
 | `docker/tools/` | Build helper (`apt-install.sh`) and SSH relay (`devbox-agent-relay`) |
@@ -115,7 +116,8 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
   manual dispatch; it uploads 30-day binary artifacts and checks Linux
   AMD64/ARM64 images. `release.yml` runs only on stable `v*` tags whose
   `cli/Cargo.toml` version matches and whose commit is on `main`, then
-  publishes images and a GitHub release with SHA-256 checksums. Do not create a
+  publishes images and a GitHub release with the three archives,
+  `SHA256SUMS` and `install.sh`. Do not create a
   release tag without explicit maintainer approval.
 
 ## 6. Common commands
