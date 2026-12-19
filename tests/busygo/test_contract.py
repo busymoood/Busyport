@@ -297,6 +297,29 @@ class Contract(unittest.TestCase):
         ], code=1, err="Error: the local tag has changed; run " +
             self.executable() + " update to deploy the new image.\n")
 
+    def test_recreate_and_update_recheck_image_before_replacement(self):
+        for action in ("recreate", "update"):
+            with self.subTest(action=action):
+                steps = [lookup(), inspect("Config.Image", IDE)]
+                local = "sha256:a"
+                if action == "update":
+                    steps.append(docker("pull", IDE))
+                    local = "sha256:b"
+                steps.extend([
+                    inspect("Image", "sha256:a"),
+                    docker("image", "inspect", "--format", "{{.Id}}", IDE, out=local),
+                    inspect("State.Running", "false"), docker("rename", OLD, BACKUP),
+                    create("devbox", self.ide_mounts(), IDE, out=NEW),
+                    docker("start", NEW), docker("rm", OLD),
+                ])
+                self.check_cli([action], steps, out=f"Started devbox with {IDE}.\n")
+
+    def test_invalid_settings_do_not_stop_current_container(self):
+        self.env_file.unlink()
+        self.check_cli(["switch", "main"], [
+            lookup(), inspect("Config.Image", IDE), docker("pull", f"{REPO}:main"),
+        ], code=1, err=f"Error: environment file not found or unreadable: {self.env_file}\n")
+
     def executable(self):
         return self.env.get("BUSYGO_BIN", "script/busygo.sh")
 
