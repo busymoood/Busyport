@@ -5,6 +5,7 @@ on:
     branches: [feat/busygo-rust]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -47,6 +48,11 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/busygo" --version
           "$RUNNER_TEMP/busygo" help
+          test_home=$(mktemp -d)
+          HOME="$test_home" "$RUNNER_TEMP/busygo" config init </dev/null
+          HOME="$test_home" "$RUNNER_TEMP/busygo" config | grep -Fx "DEVBOX_WORKSPACE=$test_home/devbox/workspaces"
+          test -d "$test_home/devbox/workspaces"
+          test -f "$test_home/.config/devbox/.ai.env"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
