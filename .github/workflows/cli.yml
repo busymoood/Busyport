@@ -43,9 +43,10 @@ jobs:
             *) echo "Unsupported runner architecture" >&2; exit 1 ;;
           esac
           archive="busygo-$target.tar.gz"
-          tar -czf "$archive" -C cli/target/release busygo-rs
+          tar -czf "$archive" -C cli/target/release busygo
           tar -xzf "$archive" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/busygo-rs" help
+          "$RUNNER_TEMP/busygo" --version
+          "$RUNNER_TEMP/busygo" help
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7
         with:
@@ -108,7 +109,7 @@ jobs:
         run: |
           sha256sum --check --ignore-missing SHA256SUMS
           tar -xzf busygo-linux-*.tar.gz -C "$RUNNER_TEMP"
-          echo "BUSYGO_BIN=$RUNNER_TEMP/busygo-rs" >> "$GITHUB_ENV"
+          echo "BUSYGO_BIN=$RUNNER_TEMP/busygo" >> "$GITHUB_ENV"
       - name: Load Busyport v1.4.0 images on the disposable runner
         run: |
           repo=ghcr.io/busymoood/docker-ide

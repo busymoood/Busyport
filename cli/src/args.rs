@@ -12,6 +12,7 @@ pub(crate) enum Profile {
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Action {
     Help,
+    Version,
     Status,
     Start,
     Connect,
@@ -29,7 +30,7 @@ impl Action {
     pub(crate) fn mutates(&self) -> bool {
         !matches!(
             self,
-            Self::Help | Self::Status | Self::Shell(_) | Self::Logs(_)
+            Self::Help | Self::Version | Self::Status | Self::Shell(_) | Self::Logs(_)
         )
     }
 }
@@ -58,6 +59,10 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
     let command = command.to_string_lossy();
     let action = match command.as_ref() {
         "help" | "--help" | "-h" => Action::Help,
+        "--version" | "-V" => {
+            ensure!(args.len() == 0, "usage: {program} --version");
+            Action::Version
+        }
         "shell" => Action::Shell(args.collect()),
         "logs" => Action::Logs(args.collect()),
         "switch" => {

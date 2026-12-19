@@ -3,7 +3,7 @@
 The reference is `script/busygo.sh` from Busyport `v1.4.0` (`0ddee7a`),
 with the shared lock added in `469bcda`. The installer still installs Bash.
 Build the candidate with `cargo build --locked --manifest-path cli/Cargo.toml`.
-`cli/target/debug/busygo-rs` uses the same Docker context, profiles, paths and
+`cli/target/debug/busygo` uses the same Docker context, profiles, paths and
 volumes as Bash. It is **not a sandbox**. Update old Bash copies before trying
 the candidate. To switch back, invoke the updated Bash script.
 
@@ -20,7 +20,7 @@ For example, in a directory containing the two downloaded files on macOS:
 ```sh
 grep '  busygo-macos-arm64\.tar\.gz$' SHA256SUMS | shasum -a 256 -c - &&
   tar -xzf busygo-macos-arm64.tar.gz &&
-  ./busygo-rs help
+  ./busygo help
 ```
 
 On Linux, use the matching archive name and `sha256sum --check --ignore-missing
