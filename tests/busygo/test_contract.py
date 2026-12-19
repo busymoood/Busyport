@@ -257,6 +257,7 @@ class Contract(unittest.TestCase):
             lookup(), inspect("Config.Image", IDE), docker("pull", IDE, code=125, err="offline\n"),
         ], code=125, err="offline\n")
 
+    @unittest.skipIf(os.environ.get("BUSYGO_BIN"), "legacy Bash defaults")
     def test_platform_defaults_without_installer(self):
         for key in ("DEVBOX_WORKSPACE", "DEVBOX_HOST_HOME", "DEVBOX_ENV_FILE"):
             del self.env[key]
@@ -274,6 +275,73 @@ class Contract(unittest.TestCase):
             lookup(result=""), docker("image", "inspect", IDE),
             create("devbox", mounts, IDE, out=NEW), docker("start", NEW),
         ], out=f"Started devbox with {IDE}.\n")
+
+    def fresh_home(self):
+        for key in ("DEVBOX_WORKSPACE", "DEVBOX_HOST_HOME", "DEVBOX_ENV_FILE"):
+            del self.env[key]
+        self.share = str(self.home / "devbox/host-share")
+        self.workspace = str(self.home / "devbox/workspaces")
+        self.env_file = self.config.parent / ".ai.env"
+
+    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
+    def test_first_start_asks_once_and_keeps_notes(self):
+        self.fresh_home()
+        self.config.write_text("DEVBOX_NOTES_WORKSPACE=/my notes")
+        workspace = self.home / "My Projects"
+        steps = [lookup(result=""), docker("image", "inspect", IDE),
+                 create("devbox", self.ide_mounts(workspace=workspace), IDE, out=NEW),
+                 docker("start", NEW)]
+        self.check_cli(["start"], steps, reply="~/My Projects",
+                       err="Projects directory [~/devbox/workspaces]: ",
+                       out=f"Started devbox with {IDE}.\n")
+        saved = self.config.read_text()
+        self.assertIn(f"DEVBOX_WORKSPACE={workspace}\n", saved)
+        self.assertTrue(saved.startswith("DEVBOX_NOTES_WORKSPACE=/my notes\n"))
+        self.assertTrue(workspace.is_dir())
+        self.assertTrue(Path(self.share).is_dir())
+        self.assertEqual(self.env_file.stat().st_mode & 0o777, 0o600)
+        self.check_cli(["start"], steps, reply="ignored", out=f"Started devbox with {IDE}.\n")
+        self.assertEqual(self.config.read_text(), saved)
+
+    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
+    def test_new_noninteractive_defaults_and_resume(self):
+        self.fresh_home()
+        self.check_cli(["start"], [lookup(), docker("start", OLD)], reply="ignored")
+        self.assertFalse(self.config.exists())
+        self.check_cli([], [
+            lookup(result=""), docker("image", "inspect", IDE),
+            create("devbox", self.ide_mounts(), IDE, out=NEW), docker("start", NEW),
+        ], out=f"Started devbox with {IDE}.\n")
+        self.assertEqual(self.config.stat().st_mode & 0o777, 0o600)
+        self.assertTrue(Path(self.workspace).is_dir())
+
+    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
+    def test_init_edit_and_show_without_docker(self):
+        self.fresh_home()
+        self.env_file.write_text("TOKEN=do-not-display\n")
+        self.check_cli(["config", "init"], reply="", err="Projects directory [~/devbox/workspaces]: ",
+                       out=f"Configuration saved to {self.config}.\n")
+        before = self.config.read_bytes()
+        self.check_cli(["config", "init"], reply="ignored",
+                       out=f"Keeping existing configuration: {self.config}\n")
+        self.assertEqual(self.config.read_bytes(), before)
+        self.assertEqual(self.env_file.read_text(), "TOKEN=do-not-display\n")
+        self.env["DEVBOX_WORKSPACE"] = "/override"
+        self.assertIn("DEVBOX_WORKSPACE=/override\n", self.check_cli(["config"], out=None))
+        self.env["EDITOR"] = "cat"
+        self.check_cli(["config", "edit"], out=before.decode())
+
+    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "v2 setup")
+    def test_setup_rejects_bad_path_and_checks_docker_first(self):
+        self.fresh_home()
+        self.check_cli(["start"], [docker("container", "ls", "-aq", "--filter",
+                                        "name=^/devbox$", code=1, err="offline\n")],
+                       code=1, err="offline\n", reply="ignored")
+        self.check_cli(["start"], [lookup(result="")], reply="~/invalid:path", code=1,
+                       err="Projects directory [~/devbox/workspaces]: "
+                           "Error: expected a path without colons or line breaks.\n")
+        self.assertFalse(self.config.exists())
+        self.assertFalse(self.env_file.exists())
 
     def test_notes_prompt_is_interactive_and_saves_only_the_directory(self):
         self.check_cli(["note", "start"], [lookup("devbox-note", "")], code=1,
