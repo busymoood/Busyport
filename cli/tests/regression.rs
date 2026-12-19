@@ -34,5 +34,5 @@ fn cli_contract() {
 
 #[test]
 fn uninstall_with_simulated_docker() {
-    check("bash", &["script/test-busygo-uninstall.sh"]);
+    check("bash", &["tests/busygo/test-busygo-uninstall.sh"]);
 }

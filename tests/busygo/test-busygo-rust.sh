@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run on a clean Docker host with a locally built :rust image.
 set -euo pipefail
-trap 'echo "::error file=script/test-busygo-rust.sh,line=$LINENO::Rust check failed (exit $?)"' ERR
+trap 'echo "::error file=tests/busygo/test-busygo-rust.sh,line=$LINENO::Rust check failed (exit $?)"' ERR
 
 docker image inspect ghcr.io/busymoood/docker-ide:rust >/dev/null
 if docker container inspect devbox-rust >/dev/null 2>&1 ||

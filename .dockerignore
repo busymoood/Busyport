@@ -10,8 +10,10 @@ bin/
 .gitignore
 .ai.env
 cli/
-tests/
+tests/busygo/
+site/
+docs/
 
 **/.git
-neovim/README.md
-neovim/doc/
+configs/neovim/README.md
+configs/neovim/doc/

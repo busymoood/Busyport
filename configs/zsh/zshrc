@@ -48,7 +48,7 @@ ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE="fg=8"
 if [[ -n "${DEVBOX_CONTAINER:-}" ]]; then
   zshconfig() {
     print -u2 "Configs are baked into the image (/opt/devbox-config)."
-    print -u2 "Edit zshrc/zshrc in the dotfiles-docker repo, commit, then rebuild/pull."
+    print -u2 "Edit configs/zsh/zshrc in Busyport, commit, then rebuild/pull."
     nvim -R /opt/devbox-config/zshrc
   }
 elif [[ -w "$HOME/.zshrc" ]]; then

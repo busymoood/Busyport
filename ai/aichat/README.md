@@ -92,7 +92,7 @@ turn off AIChat tool calls and local message persistence for their requests.
 Provider-side retention depends on the configured service.
 
 To add an action to the image, add an entry in
-[`actions.json`](../ai-actions/actions.json) and a `busyport-*.md` prompt in
+[`actions.json`](../actions/actions.json) and a `busyport-*.md` prompt in
 [`roles/`](roles/). Use an existing context and output type, and rebuild
 Busyport. The CLI and picker both read the same registry. AI Actions do not
 load prompts or action definitions from the open project.
