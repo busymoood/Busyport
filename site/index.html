@@ -59,6 +59,17 @@
         </div>
       </div>
 
+      <div class="command-panel install-command">
+        <div class="command-head">
+          <span>Install with the script</span>
+          <button type="button" hidden>Copy</button>
+        </div>
+        <pre><code>curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh</code></pre>
+        <p class="copy-status" role="status"></p>
+      </div>
+      <p class="install-note">Verifies the archive checksum and installs to <code>~/.local/bin</code>. Requires Docker and <code>curl</code>. No <code>sudo</code> needed.</p>
+
+      <h3 class="download-title">Or download an archive</h3>
       <div class="downloads">
         <a class="download-card" href="https://github.com/busymoood/Busyport/releases/latest/download/busygo-macos-arm64.tar.gz">
           <span class="platform">macOS</span>
@@ -79,6 +90,8 @@
 
       <p class="fine-print">
         <a href="https://github.com/busymoood/Busyport/blob/main/docs/installation.md">Installation guide</a>
+        <span class="sep">·</span>
+        <a href="https://github.com/busymoood/Busyport/releases/latest/download/install.sh">install.sh</a>
         <span class="sep">·</span>
         <a href="https://github.com/busymoood/Busyport/releases/latest/download/SHA256SUMS">SHA256SUMS</a>
         <span class="sep">·</span>
