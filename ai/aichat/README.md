@@ -8,7 +8,7 @@ uses the [`gitcommit` role](roles/gitcommit.md) to format commit messages.
 ## Set up your DeepSeek API key
 
 For a key that survives container recreation, put `DEEPSEEK_API_KEY` in your
-[host `.ai.env` file](../README.md#optional-ai-api-keys-with-aienv) and load it
+[host `.ai.env` file](../../docs/ai.md) and load it
 when creating the container. AIChat, GitcommitAI, and changelog rewrites all
 use this one variable. The bundled config uses DeepSeek; supplying only
 `OPENAI_API_KEY` does not switch these tools to OpenAI.

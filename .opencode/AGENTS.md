@@ -1,173 +1,128 @@
-# Architecture of a Portable Devbox
+# Architecture of Busyport
 
-This repository builds **ghcr.io/busymoood/docker-ide** (public package name,
-kept after the repository was renamed `dotfiles-docker`): a multi-arch
-(linux/amd64 + linux/arm64) development image based on Ubuntu 24.04, with zsh,
-tmux, NeoVim/LazyVim, lazygit, ripgrep, fd, fzf, OpenCode and the Docker CLI
-(compose/buildx plugins; no daemon — Docker-outside-of-Docker).
+Busyport publishes **ghcr.io/busymoood/docker-ide** (package name kept after
+the repository moved) as multi-arch images (linux/amd64 + linux/arm64) on
+Ubuntu 24.04, and the native host CLI **BusyGo** built in Rust. The images
+contain Zsh, tmux, Neovim/LazyVim, Lazygit, ripgrep, fd, fzf, OpenCode and the
+Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 
-## 1. Architecture overview
+## 1. Overview
 
-Everything needed to work is self-contained in the image; nothing is cloned or
-downloaded at container startup.
-
-- **Image = binaries + configs + devcontainer wiring.** Tools are installed at
-  build time. Personal configs are versioned in this repository and baked into
-  the image, then symlinked into the `dev` user's `$HOME`. The `devcontainer.metadata`
-  label (see §3) carries the mounts/env/bootstrap, so a consuming project needs
-  a one-line `devcontainer.json`.
-- **State volume = runtime state.** `~/.local` is a named Docker volume
-  (`devbox-home`) for LazyVim/Mason and other tool state that must survive
-  container recreation. An anonymous image volume at `~/.local/state/opencode`
-  keeps the OpenCode service registration private to each container; sessions
-  under `~/.local/share/opencode` stay in `devbox-home`.
-- **SSH agent forwarding = authentication.** No private key is ever stored in
-  the image or the container: the host's agent socket is forwarded (or relayed
-  over TCP on Docker Desktop).
-- **Docker socket = Docker-outside-of-Docker (DooD).** The image ships the CLI
-  (+ compose/buildx plugins) only; no `dockerd` runs in the container. The host
-  socket is bind-mounted and `onstart.sh` mirrors its GID so `dev` can use it
-  without sudo. Containers created from the devbox are siblings on the host.
-- **Docker credentials volume = runtime state.** `~/.docker` is a named volume
-  (`devbox-docker`) holding `config.json` from `docker login`. The CLI plugins
-  live in the system plugin dir, so they are not shadowed by this volume.
+- **Runtime layout.** BusyGo manages three profiles: IDE (`devbox`,
+  `:latest`), Rust (`devbox-rust`, `:rust`) and Notes (`devbox-note`, `:notes`).
+  Each has a Dockerfile target, configs baked into `/opt/devbox-config` or
+  `/home/dev/.config`, and its own state volumes. `cli/` is the only BusyGo
+  implementation; v1 Bash launchers were retired (see `docs/migration.md`).
+- **State volumes.** `~/.local` and `~/.docker` use profile-specific named
+  volumes. OpenCode's per-container service registration lives in an anonymous
+  volume at `~/.local/state/opencode`; sessions under `~/.local/share/opencode`
+  stay persistent. Notes has only its local state volume and mounts the notes
+  directory at `/notes`.
+- **SSH.** No private key is stored in images or containers. The host agent
+  socket is forwarded directly, or recreated by `devbox-agent-relay` over TCP
+  (Docker Desktop/custom agents).
+- **Docker socket.** IDE and Rust mount `/var/run/docker.sock` and
+  `docker/entrypoints/onstart.sh` mirrors the socket GID so `dev` can use the
+  host daemon without sudo. Notes deliberately omits the socket, host share,
+  Docker credentials and `.ai.env`.
+- **Docker credentials.** `~/.docker` is a named volume, not a config symlink;
+  Compose/Buildx plugins live in the system plugin directory.
 
 ## 2. Repository layout
 
 | Path | Role |
 | --- | --- |
-| `Dockerfile` | Installs the tools, bakes the configs, creates the symlinks |
-| `zshrc/zshrc`, `zshrc/tmux.conf` | Zsh and tmux configs (also used on macOS) |
-| `neovim/` | LazyVim configuration |
-| `lazygit/config.yml` | Global lazygit config (nvim as editor) |
-| `onstart.sh` | Image entrypoint / bootstrap, also usable as `onstart --no-shell` |
-| `devbox-agent-relay` | Recreates the host SSH agent socket from a TCP relay |
-| `.devcontainer/devcontainer.json` | Dogfooding sample: a one-line config relying on the image label |
-| `.github/workflows/ci.yml` | Buildx + publish to GHCR (amd64 + arm64) on push to `main` only (tags `main` + `latest`); other branches are published only via manual `workflow_dispatch` (tag = branch name); the last step asserts the `devcontainer.metadata` label |
-| `.opencode/AGENTS.md` | Project instructions (loaded explicitly via `.opencode/opencode.jsonc`) |
-| `.opencode/devbox-install-agents.md` | Runbook to copy into other repositories' `.opencode/` for agent-driven devcontainer setup |
+| `cli/` | Rust `busygo` executable, `Cargo.lock`, contract tests in `tests/` |
+| `docker/Dockerfile` | Multi-stage build: `base`, `tools`, `editor`, `notes`, `ide`, `rust` |
+| `docker/entrypoints/` | Image entrypoints (`onstart.sh`, `notes-entrypoint.sh`) |
+| `docker/tools/` | Build helper (`apt-install.sh`) and SSH relay (`devbox-agent-relay`) |
+| `configs/` | `neovim/`, `neovim-notes/`, `lazygit/`, `zsh/` configs baked into images |
+| `ai/` | `aichat/` config and roles; `actions/` AI action runner and tests |
+| `tests/busygo/` | Python contract tests and isolated Docker integration checks |
+| `tests/docker/` | Lua image checks mounted during builds |
+| `docs/` | User guides, architecture and migration notes |
+| `site/` | Static landing page deployed to GitHub Pages |
+| `.github/workflows/ci.yml` | Checks, release artifacts and Docker integration on the development branch/PRs/main |
+| `.github/workflows/release.yml` | Stable `v*` tag validation, image publication and GitHub release |
+| `.github/workflows/pages.yml` | Deploy `site/` from `main` |
+| `.devcontainer/` | Dogfooding dev container based on the pinned published image |
+| `.opencode/devbox-install-agents.md` | Runbook to copy into another repository for devcontainer setup |
 
-The `devbox-home` / `devbox-docker` volumes and the `/var/run/docker.sock` bind
-mount are declared in the image's `devcontainer.metadata` label (single source of
-truth) **and** in the `docker run` snippets of `README.md` (`docker run` ignores
-labels).
+`docs/architecture.md` and `docs/migration.md` are the user and contributor
+reference for the current layout; keep them synchronized with changes.
 
-## 3. How configs are installed
+## 3. Image configuration
 
-`Dockerfile` copies the config folders into `/opt/devbox-config` and creates
-symlinks in `$HOME`:
+`docker/Dockerfile` copies versioned configs into `/opt/devbox-config` and
+links them in `$HOME` for the `dev` user:
 
-| In the image | Symlink in `$HOME` |
+| Image path | User path |
 | --- | --- |
-| `/opt/devbox-config/zshrc` | `~/.zshrc` |
-| `/opt/devbox-config/tmux.conf` | `~/.tmux.conf` |
+| `/opt/devbox-config/zshrc`, `tmux.conf` | `~/.zshrc`, `~/.tmux.conf` |
 | `/opt/devbox-config/nvim/` | `~/.config/nvim` |
 | `/opt/devbox-config/lazygit/config.yml` | `~/.config/lazygit/config.yml` |
+| `/opt/devbox-config/aichat/` | `~/.config/aichat/` |
+| `/opt/devbox-config/ai-actions/` | `/usr/local/bin/busyport-ai` and action registry |
 
-`/opt/devbox-config` stays in an image layer and is never overwritten by the
-`~/.local` volume. The zsh copy is baked as-is; host-only settings are guarded
-by `DEVBOX_CONTAINER=1` (set in the image), so the source files in `zshrc/`
-remain usable on macOS.
+Notes copies `configs/neovim-notes/` directly into the `dev` user's Neovim
+config. `DEVBOX_CONTAINER=1` guards host-only Zsh settings; source files in
+`configs/zsh/` remain usable on macOS.
 
-`~/.docker` is deliberately **not** a config symlink: it is the `devbox-docker`
-volume holding `config.json` from `docker login`. The compose/buildx plugins are
-installed in the system CLI-plugin directory, so the volume does not hide them.
+Build images from the repository root with the explicit Dockerfile path:
 
-To change a config: edit the file here, push to `main`; CI rebuilds and
-republishes the image. On each machine, pull the image and recreate the
-container. LazyVim plugins are installed at runtime into the `devbox-home`
-volume and update independently of the image.
-
-### Devcontainer metadata (image label)
-
-Everything a dev container needs beyond `image` and the workspace location is
-baked into the `devcontainer.metadata` label (Dockerfile, after the `usermod`
-block):
-
-| Property | Value |
-| --- | --- |
-| `remoteUser` | `dev` |
-| `mounts` | `devbox-home` → `~/.local`, `devbox-docker` → `~/.docker`, `/var/run/docker.sock` → host daemon |
-| `containerEnv.SSH_AUTH_SOCK` | `/tmp/ssh-agent.sock` |
-| `postStartCommand` | `devbox-agent-relay start; onstart --no-shell` |
-
-Rules:
-
-- Anything every consumer must have (mount, env var, bootstrap step) goes in
-  this label, never in the README snippets. A project's `devcontainer.json` only
-  lists what cannot be tagged: `image`, `name`, `workspaceMount`,
-  `workspaceFolder`.
-- The official `ubuntu:24.04` base provides no Dev Containers metadata. The
-  Dockerfile defines the full label on one line and installs its own `dev`
-  user (UID/GID 1000), `sudo` and Oh My Zsh.
-- The host Docker socket bind is part of the label. Docker refuses a bind whose
-  source does not exist, so a dev container from this image requires
-  `/var/run/docker.sock`; and since merges only add mounts, a project cannot opt
-  out. That is a documented, deliberate choice.
-- `docker run` ignores labels: VPS/RPi users still declare the same mounts
-  manually (see §6).
-- CI asserts the label is present and parseable after pushing.
-
-## 4. Editors
-
-- The image exports `EDITOR=nvim VISUAL=nvim`, and `onstart.sh` sets
-  `git config --global core.editor nvim`. This is what lazygit uses for commit
-  messages (`C` / `R`) and what Git uses for `git commit`.
-- `lazygit/config.yml` sets `os.editPreset: nvim-remote` for file editing
-  (`e`). In a plain terminal, nvim runs in the same terminal and lazygit
-  resumes after `:q`; when `$NVIM` is set (Neovim `:terminal` / floating
-  terminal), the file opens in the parent Neovim instance.
-- Repo-specific lazygit overrides remain possible via `.git/lazygit.yml` or
-  `.lazygit.yml` in a project; they take precedence over the global config.
-
-## 5. Container bootstrap (`onstart.sh`)
-
-Runs at every start (entrypoint, or `onstart --no-shell` from
-`postStartCommand`):
-
-1. Fix permissions on the `~/.local` and `~/.docker` volumes and persist the
-   Supermaven state.
-2. Add github.com to `~/.ssh/known_hosts`.
-3. Detect the forwarded SSH agent (with optional TCP relay retry):
-   `devbox-agent-relay` also links a host socket mounted at `/ssh-agent`
-   (native Linux dev containers) to the label's `/tmp/ssh-agent.sock`.
-4. Mirror the Docker socket's GID into `/etc/group` and add `dev`, so the CLI
-   can reach the host daemon without sudo. Warn (never fail) if unmounted.
-5. Ensure `core.editor = nvim`.
-6. Set zsh as the default shell.
-7. Start the interactive session (or just exit with `--no-shell`).
-
-## 6. Usage
-
-Dev container — the image label provides everything, so the project file is:
-
-```jsonc
-{ "image": "ghcr.io/busymoood/docker-ide:main" }
+```sh
+docker build -f docker/Dockerfile --target ide -t ghcr.io/busymoood/docker-ide:latest .
+docker build -f docker/Dockerfile --target notes -t ghcr.io/busymoood/docker-ide:notes .
+docker build -f docker/Dockerfile --target rust -t ghcr.io/busymoood/docker-ide:rust .
 ```
 
-```bash
-devcontainer up --workspace-folder .
-docker exec -it <container> zsh
-```
+### Devcontainer metadata
 
-The Docker socket is mounted by the label (root-equivalent on the host) and the
-`devbox-docker` volume keeps registry credentials. Native Linux users add
-`"mounts": ["source=${localEnv:SSH_AUTH_SOCK},target=/ssh-agent,type=bind"]` to
-forward their agent.
+The `devcontainer.metadata` label on IDE and Rust images carries everything a
+project cannot declare once: `remoteUser: dev`, profile mounts (state volumes
+and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
+`postStartCommand: devbox-agent-relay start; onstart --no-shell`.
+`docker run` ignores labels, so the manual direct-Docker example in
+`docs/remote.md` declares the same mounts by hand.
 
-VPS / Raspberry Pi (same multi-arch tag, mounts declared by hand because
-`docker run` ignores labels):
+## 4. Editors and bootstrap
 
-```bash
-docker run -d --name devbox \
-  -v devbox-home:/home/dev/.local \
-  -v devbox-docker:/home/dev/.docker \
-  -v /var/run/docker.sock:/var/run/docker.sock \
-  -v /opt/devbox/workspaces:/workspace \
-  -v "$SSH_AUTH_SOCK:/ssh-agent" -e SSH_AUTH_SOCK=/ssh-agent \
-  ghcr.io/busymoood/docker-ide:main sleep infinity
-docker exec -it devbox zsh
-```
+- Images export `EDITOR=nvim VISUAL=nvim`; `onstart.sh` ensures
+  `git config --global core.editor nvim`. `configs/lazygit/config.yml` uses
+  `os.editPreset: nvim-remote` so `e` opens in the parent Neovim when `$NVIM`
+  is set and otherwise in the terminal. Repo-specific `.git/lazygit.yml` and
+  `.lazygit.yml` overlays take precedence.
+- `docker/entrypoints/onstart.sh` fixes permission on state volumes, reinforces
+  the Supermaven state path, seeds GitHub's host key, detects the forwarded
+  agent (with relay retry), mirrors the Docker socket GID and sets the shell
+  and Git editor. `onstart --no-shell` skips the interactive shell.
+- Notes uses `/usr/local/bin/notes-entrypoint` and starts Neovim directly.
+- BusyGo runs on the host and uses the Docker CLI. It validates host paths
+  before stopping an existing container and serializes mutations through
+  `~/.config/devbox/busygo.lock`. Replacement keeps a named backup until the
+  new container starts; it cannot roll back writes to mounts.
 
-Updating: `docker pull` the new tag, then recreate the container (a mount or
-image change cannot be applied in place). The state volumes are preserved.
+## 5. Testing and releases
+
+- Local checks are documented in `CONTRIBUTING.md`: `cargo fmt --check`,
+  Clippy, `cargo test --locked`, Python AI action tests and ShellCheck.
+  `cargo test` runs simulated-Docker contract suites; it does not touch real
+  Docker resources.
+- `tests/busygo/ide.sh` and the note/rust integration scripts are only for
+  disposable Linux Docker runners (CI builds the images there). Never run them
+  against a personal Docker environment.
+- CI runs on changes to `feat/busygo-rust` and `main`, pull requests and
+  manual dispatch; it uploads 30-day binary artifacts and checks Linux
+  AMD64/ARM64 images. `release.yml` runs only on stable `v*` tags whose
+  `cli/Cargo.toml` version matches and whose commit is on `main`, then
+  publishes images and a GitHub release with SHA-256 checksums. Do not create a
+  release tag without explicit maintainer approval.
+
+## 6. Common commands
+
+User documentation is the source of truth for BusyGo usage (`README.md`,
+`docs/`). For contributors, run Rust commands with
+`--manifest-path cli/Cargo.toml`; build images from the repository root with
+`-f docker/Dockerfile`. For image tests use the exact commands in
+`CONTRIBUTING.md`. Keep secrets in `~/.config/devbox/.ai.env` (mode 600) and
+out of Git and logs.

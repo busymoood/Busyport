@@ -1,0 +1,80 @@
+# BusyGo 2 migration notes
+
+Busyport v1.4.0 shipped a Bash `busygo` launcher and an installer script.
+The v2 CLI is the Rust executable built from `cli/`; it keeps the profiles,
+Docker image package, config format and data volumes compatible.
+
+## User changes
+
+- Use the native `busygo` binary instead of `script/busygo.sh` or
+  `script/install.sh`. Those scripts are retired. Remove old aliases and
+  update shell startup files that call them.
+- `busygo` replaces the earlier `busygo-rs` preview name. Do not keep both
+  command names pointing at old versions while modifying containers.
+- First launch of a new installation asks for a projects directory. If an
+  existing `~/.config/devbox/config` or container exists, paths and mounts are
+  preserved. Use `busygo config` to inspect paths, `busygo config edit` to
+  change them and `busygo recreate` after saving work.
+- Exported `DEVBOX_*` variables keep priority over the config file. The old
+  literal `KEY=value` syntax, first nonempty value per key and Linux fallback
+  paths for existing v1 configs remain accepted.
+- `flock` is no longer a BusyGo prerequisite. The Rust binary locks
+  `~/.config/devbox/busygo.lock` using `File::try_lock` (Rust 1.89+). Keep
+  the lock file in place; the OS releases the lock after the command exits.
+  An open shell does not hold it.
+- `busygo` starts only the IDE container; `busygo rust` and `busygo note`
+  also open Zsh. `busygo update` updates the container image only. `switch`
+  remains IDE-only. `busygo config` displays paths without reading secrets.
+- `busygo uninstall --purge` asks for `PURGE` before deleting the listed
+  volumes. It prints a warning when those volumes may also be used by Dev
+  Containers. Existing project and notes directories are never deleted.
+
+See [installation](installation.md), [commands](commands.md) and
+[configuration](configuration.md) for the user-facing instructions.
+
+## Repository layout changes
+
+| Before (v1.4.0) | After (v2) |
+| --- | --- |
+| `Dockerfile` | `docker/Dockerfile` |
+| `onstart.sh`, `script/notes-entrypoint.sh` | `docker/entrypoints/` |
+| `script/apt-install.sh`, `devbox-agent-relay` | `docker/tools/` |
+| `zshrc/`, `neovim/`, `neovim-notes/`, `lazygit/` | `configs/` |
+| `aichat/`, `ai-actions/` | `ai/aichat/`, `ai/actions/` |
+| `script/test-*.lua` | `tests/docker/` |
+| `script/test-busygo-*.sh` | `tests/busygo/` |
+| `script/busygo.sh`, `script/install.sh`, `script/README.md` | removed; CLI and docs are under `cli/`, `docs/` |
+
+Docker builds use `docker/Dockerfile` with the repository root as context:
+
+```sh
+docker build -f docker/Dockerfile --target ide -t ghcr.io/busymoood/docker-ide:latest .
+docker build -f docker/Dockerfile --target notes -t ghcr.io/busymoood/docker-ide:notes .
+docker build -f docker/Dockerfile --target rust -t ghcr.io/busymoood/docker-ide:rust .
+```
+
+## Rust implementation
+
+| Behavior | Rust module | Checks |
+| --- | --- | --- |
+| Command parsing, help and version | `args.rs`, `help.txt`, `main.rs` | Unit tests and contract cases |
+| Shared lock and config | `config.rs`, `main.rs::lock` | First-run setup, environment precedence, lock contention |
+| Profiles, mounts and paths | `profile.rs` | Docker argument vectors, literal paths, SSH, Notes prompt |
+| Docker sessions | `docker.rs`, `main.rs` | TTY, status, logs, shell exit codes, failed creation |
+| Replacement and rollback | `replace.rs` | Image IDs, tag drift, failed rename/start restoration |
+| Uninstall planning | `uninstall.rs` | Confirmation, volume filtering, shared tags, partial errors |
+
+Direct Docker commands propagate the Docker client status; failures while
+creating or initially starting a container return 1, including Docker exit
+code 125. Restoring a container's old name is attempted when startup fails;
+if restoring the name succeeds but restarting the old container fails, the
+error is reported explicitly. Writes already made to mounted volumes or
+directories cannot be rolled back.
+
+## Validation
+
+Simulated CLI tests run on Linux and macOS in CI. Real Docker integration
+runs on disposable native Linux AMD64 and ARM64 runners. During the v2 preview,
+the native macOS Apple Silicon binary was tested manually with Docker Desktop;
+WSL 2 and final release publication remain pending before the stable release.
+See [contributing](../CONTRIBUTING.md) for commands to reproduce the checks.

@@ -1,0 +1,24 @@
+# How Busyport works
+
+The host runs the `busygo` Rust executable. It calls Docker through the active
+CLI context. Bind mounts refer to paths on the Docker host. No daemon runs
+inside the IDE. Docker commands there create siblings on the host.
+
+| Profile | Dockerfile target | Image tag | Container | Working directory |
+| --- | --- | --- | --- | --- |
+| IDE | `ide` | `latest` | `devbox` | `/workspace` |
+| Rust | `rust` | `rust` | `devbox-rust` | `/workspace` |
+| Notes | `notes` | `notes` | `devbox-note` | `/notes` |
+
+All images use `ghcr.io/busymoood/docker-ide`. The IDE and Rust images embed
+their Dev Container metadata, tool configs and entrypoint. Docker seeds named
+volumes on first use. The per-container OpenCode state volume is separate
+from persistent sessions under `~/.local/share`. See [storage](security.md).
+
+BusyGo serializes changes with `~/.config/devbox/busygo.lock`. On replacement
+it validates settings, stops and renames the old container, and starts the
+new one before removing the backup. If creation or startup fails it attempts
+to restore the old name and running state. This cannot undo writes to mounts.
+
+See [contributing](../CONTRIBUTING.md) for build commands and
+[migration notes](migration.md) for compatibility details.
