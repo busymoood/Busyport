@@ -57,7 +57,14 @@ class Contract(unittest.TestCase):
         }
         if "LLVM_PROFILE_FILE" in os.environ:
             self.env["LLVM_PROFILE_FILE"] = os.environ["LLVM_PROFILE_FILE"]
-        self.binary = str(Path(os.environ["BUSYGO_BIN"]).resolve())
+        binary = os.environ.get("BUSYGO_BIN")
+        if not binary:
+            candidates = (ROOT / "cli/target/debug/busygo", ROOT / "cli/target/release/busygo")
+            binary = next((path for path in candidates if path.is_file()), candidates[0])
+        binary = Path(binary)
+        if not binary.is_file():
+            self.fail("Build cli first or set BUSYGO_BIN to a busygo executable.")
+        self.binary = str(binary.resolve())
         self.config = self.home / ".config/devbox/config"
         self.config.parent.mkdir(parents=True)
         self.env_file = self.home / "private.env"
