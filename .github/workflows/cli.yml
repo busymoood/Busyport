@@ -1,6 +1,8 @@
 name: BusyGo CLI
 
 on:
+  push:
+    branches: [feat/busygo-rust]
   pull_request:
   workflow_dispatch:
 
@@ -39,7 +41,7 @@ jobs:
       - run: cargo +1.89.0 test --locked --manifest-path cli/Cargo.toml
 
   docker:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: [check, msrv]
     strategy:
       fail-fast: false

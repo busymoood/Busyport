@@ -21,7 +21,7 @@ the candidate. To switch back, invoke the updated Bash script.
 `cli/tests/parity.rs` runs `tests/busygo/test_contract.py` and
 `script/test-busygo-uninstall.sh` against the compiled binary. Both suites
 use fake Docker clients. The `BusyGo CLI` workflow runs them against Bash too.
-For same-repository PRs and manual runs, its Docker job runs
+For pushes to `feat/busygo-rust`, same-repository PRs and manual runs, its Docker job runs
 `tests/busygo/ide.sh`, `script/test-busygo-note.sh`
 and `script/test-busygo-rust.sh` separately for each implementation on fresh
 GitHub-hosted Linux AMD64 and ARM64 runners. It uses pinned v1.4.0 images.
