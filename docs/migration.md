@@ -76,7 +76,7 @@ directories cannot be rolled back.
 ## Validation
 
 Simulated CLI tests run on Linux and macOS in CI. Real Docker integration
-runs on disposable native Linux AMD64 and ARM64 runners. During the v2 preview,
-the native macOS Apple Silicon binary was tested manually with Docker Desktop;
-WSL 2 and final release publication remain pending before the stable release.
+runs on disposable native Linux AMD64 and ARM64 runners. The native macOS
+Apple Silicon binary is tested manually with Docker Desktop; WSL 2 validation
+remains pending.
 See [contributing](../CONTRIBUTING.md) for commands to reproduce the checks.
