@@ -3,189 +3,181 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Install BusyGo to run your Busyport development environment on Linux, macOS with Docker Desktop, or WSL.">
+  <meta name="description" content="Busyport is a portable Docker development environment with Neovim, tmux, Zsh, Lazygit and OpenCode.">
   <meta name="theme-color" content="#130a15">
-  <title>Busyport — Your devbox over SSH</title>
+  <title>Busyport — Your development environment. Anywhere.</title>
   <link rel="icon" href="./logo.png" type="image/png">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
   <a class="skip-link" href="#contenu">Skip to content</a>
+
   <header class="site-header frame">
-    <a class="brand" href="./"><img src="./logo.png" width="32" height="32" alt=""> Busyport</a>
+    <a class="brand" href="./" aria-label="Busyport home">
+      <img src="./logo.png" width="30" height="30" alt="">
+      <span>Busyport</span>
+    </a>
     <nav aria-label="Main navigation">
-      <a href="#demarrage">Quickstart</a>
-      <a href="#maintenance">Maintenance</a>
+      <a href="#install">Install</a>
+      <a href="#commands">Commands</a>
+      <a href="https://github.com/busymoood/Busyport/blob/main/docs/README.md">Guide</a>
       <a href="https://github.com/busymoood/Busyport">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
-  <main class="frame" id="contenu">
+  <main id="contenu" class="frame">
     <section class="hero" aria-labelledby="headline">
-      <div class="hero-copy">
-        <p class="platform"><span class="signal" aria-hidden="true"></span> Docker devbox for Linux, macOS, and WSL</p>
-        <h1 id="headline">Your devbox.<br>Just SSH in.</h1>
-        <p class="hero-description">Turn a Linux VPS, a 64-bit Raspberry Pi, or your local machine into a development workstation. Neovim, tmux, zsh, and OpenCode come preinstalled.</p>
-        <a class="primary-link" href="#telechargement">Install BusyGo <span aria-hidden="true">↓</span></a>
+      <p class="eyebrow"><span class="signal" aria-hidden="true"></span> Docker dev environment <span class="dot">·</span> macOS <span class="dot">·</span> Linux <span class="dot">·</span> WSL</p>
+      <img class="hero-logo" src="./logo.png" width="112" height="112" alt="Busyport">
+      <h1 id="headline">Your development<br class="wide-only"> environment. <span>Anywhere.</span></h1>
+      <p class="lede">Neovim, tmux, Zsh, Lazygit and OpenCode in a portable container. Your projects stay on your machine.</p>
+      <div class="hero-actions">
+        <a class="button primary" href="#install">Install BusyGo <span aria-hidden="true">↓</span></a>
+        <a class="button secondary" href="https://github.com/busymoood/Busyport/blob/main/docs/README.md">Read the guides <span aria-hidden="true">↗</span></a>
       </div>
 
-      <div class="showcase" aria-hidden="true">
-        <svg class="hex-grid" viewBox="0 0 420 340" fill="none">
-          <path d="M210 8 362 92v160l-152 84-152-84V92Z"/>
-          <path d="M210 29 343 103v138l-133 74-133-74V103Z"/>
-          <path d="M210 51 324 114v116l-114 63-114-63V114Z"/>
-        </svg>
-        <img class="hero-logo" src="./logo.png" width="250" height="250" alt="">
-        <div class="terminal">
-          <div class="terminal-bar">
-            <span class="terminal-lights"><i></i><i></i><i></i></span>
-            <span>busyport / SSH session</span>
-          </div>
-          <div class="terminal-body">
-            <div class="demo-line"><span>$</span> busygo start</div>
-            <div class="demo-line"><span>$</span> busygo shell</div>
-            <div class="demo-line">dev@devbox<span>:/workspace$</span> <i class="cursor"></i></div>
-          </div>
+      <div class="terminal" role="img" aria-label="Example session: busygo start starts the devbox, then busygo shell opens it in /workspace.">
+        <div class="terminal-bar">
+          <span class="terminal-lights" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span>devbox</span>
+        </div>
+        <div class="terminal-body">
+          <div><span class="prompt">~</span> busygo start</div>
+          <div class="output">Started devbox with ghcr.io/busymoood/docker-ide:latest.</div>
+          <div><span class="prompt">~</span> busygo shell</div>
+          <div>dev@devbox<span class="path">:/workspace$</span> <i class="cursor" aria-hidden="true"></i></div>
         </div>
       </div>
     </section>
 
-    <section class="download" id="telechargement" aria-labelledby="download-title">
-      <h2 id="download-title">Install BusyGo on your Docker host.</h2>
-      <p>Run the installer on your server over SSH, in your macOS terminal with Docker Desktop running, or from your WSL terminal.</p>
-      <p class="prerequisites">Requirements: curl, Bash, Docker access without sudo, and <code>flock</code> (<code>brew install flock</code> on macOS, <code>util-linux</code> on Linux and WSL).</p>
+    <section id="install" class="section" aria-labelledby="install-title">
+      <div class="section-heading">
+        <span class="number" aria-hidden="true">01</span>
+        <div>
+          <h2 id="install-title">Install BusyGo</h2>
+          <p>Requires Docker. No Rust toolchain needed on your machine.</p>
+        </div>
+      </div>
+
+      <div class="downloads">
+        <a class="download-card" href="https://github.com/busymoood/Busyport/releases/latest/download/busygo-macos-arm64.tar.gz">
+          <span class="platform">macOS</span>
+          <span class="detail">Apple Silicon</span>
+          <span class="download-label">Download <span aria-hidden="true">↓</span></span>
+        </a>
+        <a class="download-card" href="https://github.com/busymoood/Busyport/releases/latest/download/busygo-linux-amd64.tar.gz">
+          <span class="platform">Linux</span>
+          <span class="detail">AMD64 <span class="dot">·</span> WSL 2</span>
+          <span class="download-label">Download <span aria-hidden="true">↓</span></span>
+        </a>
+        <a class="download-card" href="https://github.com/busymoood/Busyport/releases/latest/download/busygo-linux-arm64.tar.gz">
+          <span class="platform">Linux</span>
+          <span class="detail">ARM64</span>
+          <span class="download-label">Download <span aria-hidden="true">↓</span></span>
+        </a>
+      </div>
+
+      <p class="fine-print">
+        <a href="https://github.com/busymoood/Busyport/blob/main/docs/installation.md">Installation guide</a>
+        <span class="sep">·</span>
+        <a href="https://github.com/busymoood/Busyport/releases/latest/download/SHA256SUMS">SHA256SUMS</a>
+        <span class="sep">·</span>
+        <a href="https://github.com/busymoood/Busyport/actions/workflows/ci.yml">Preview builds</a>
+      </p>
+    </section>
+
+    <section class="section" aria-labelledby="start-title">
+      <div class="section-heading">
+        <span class="number" aria-hidden="true">02</span>
+        <div>
+          <h2 id="start-title">Get started</h2>
+          <p>The first launch asks where your projects are. Press Enter to use the default.</p>
+        </div>
+      </div>
+
       <div class="command-panel">
-        <span class="prompt" aria-hidden="true">$</span>
-        <pre><code id="download-command">curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash
-export PATH="$HOME/.local/bin:$PATH"</code></pre>
-        <button id="copy-command" type="button" hidden>Copy command</button>
+        <div class="command-head">
+          <span>Terminal</span>
+          <button type="button" hidden>Copy</button>
+        </div>
+        <pre><code>busygo start
+busygo shell</code></pre>
+        <p class="copy-status" role="status"></p>
       </div>
-      <p class="copy-status" role="status"></p>
-      <p>On first install, choose your projects directory or press Enter to use <code>~/devbox/workspaces</code>. The installer places BusyGo in <code>~/.local/bin</code> and saves your settings in <code>~/.config/devbox/config</code>. Rerun it to update BusyGo while keeping your settings.</p>
-      <p>Add the <code>export PATH</code> line to your shell profile if needed for future sessions.</p>
     </section>
 
-    <section class="quickstart" id="demarrage" aria-labelledby="quickstart-title">
-      <h2 id="quickstart-title">Get your devbox running.</h2>
-      <ol class="steps" role="list">
-        <li>
-          <span class="step-number" aria-hidden="true">01</span>
-          <h3>Check the installation</h3>
-          <p>Verify that BusyGo is available and list its commands.</p>
-          <code>busygo help</code>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">02</span>
-          <h3>Start the devbox</h3>
-          <p>Start the container using the workspace you selected during installation.</p>
+    <section class="section" aria-labelledby="workspaces-title">
+      <div class="section-heading">
+        <span class="number" aria-hidden="true">03</span>
+        <div>
+          <h2 id="workspaces-title">Choose your workspace</h2>
+          <p>Each environment runs in its own container. Use the ones you need.</p>
+        </div>
+      </div>
+
+      <div class="workspaces">
+        <article class="workspace">
+          <span class="workspace-tag">IDE</span>
+          <h3>Your daily workspace</h3>
+          <p>Neovim with LazyVim, tmux, Zsh and Lazygit, with Docker available inside.</p>
           <code>busygo start</code>
-        </li>
-        <li>
-          <span class="step-number" aria-hidden="true">03</span>
-          <h3>Open a shell</h3>
-          <p>Jump straight into your workspace.</p>
-          <code>busygo shell</code>
-        </li>
-      </ol>
-      <p>See the <a href="https://github.com/busymoood/Busyport/blob/main/script/README.md">BusyGo guide</a> for SSH agent forwarding, platform-specific setup, and optional <code>.ai.env</code> settings.</p>
+        </article>
+        <article class="workspace">
+          <span class="workspace-tag">Rust</span>
+          <h3>Ready to compile</h3>
+          <p>Rustup, Cargo, rust-analyzer, rustfmt and Clippy in a separate IDE.</p>
+          <code>busygo rust</code>
+        </article>
+        <article class="workspace">
+          <span class="workspace-tag">Notes</span>
+          <h3>Markdown and focus</h3>
+          <p>Neovim with Obsidian navigation, search and focused writing for your notes.</p>
+          <code>busygo note</code>
+        </article>
+      </div>
     </section>
-    <section class="maintenance" id="maintenance" aria-labelledby="maintenance-title">
-      <h2 id="maintenance-title">Reinstall &amp; Uninstall</h2>
-      <details>
-        <summary>Update or reinstall BusyGo</summary>
-        <p>If <code>busygo help</code> doesn’t list <code>uninstall</code>, run the installer again on your Docker host. It updates the BusyGo executable and keeps your settings, credentials, and projects.</p>
-        <div class="command-panel">
-          <span class="prompt" aria-hidden="true">$</span>
-          <pre><code>curl -fsSL https://raw.githubusercontent.com/busymoood/dotfiles-docker/main/script/install.sh | bash</code></pre>
-          <button type="button" hidden>Copy command</button>
+
+    <section id="commands" class="section" aria-labelledby="commands-title">
+      <div class="section-heading">
+        <span class="number" aria-hidden="true">04</span>
+        <div>
+          <h2 id="commands-title">Essential commands</h2>
+          <p>For Rust or Notes, put <code>rust</code> or <code>note</code> before the command.</p>
         </div>
-        <p class="copy-status" role="status"></p>
-      </details>
-      <details>
-        <summary>Uninstall an environment</summary>
-        <p>Save your work and run one command on your Docker host. Review the list, then type <code>y</code> to confirm or press Enter to cancel.</p>
-        <p>BusyGo stops and removes the selected containers and removes their local image tags when safe. Changes stored only inside a container are lost.</p>
-        <p class="notice"><strong>What stays:</strong> Your projects, notes, BusyGo settings and named Docker volumes. BusyGo reuses those volumes the next time you start the environment.</p>
-        <div class="environments">
-          <div>
-            <h3>Standard IDE</h3>
-            <div class="command-panel">
-              <span class="prompt" aria-hidden="true">$</span>
-              <pre><code>busygo uninstall</code></pre>
-              <button type="button" aria-label="Copy command for the standard IDE" hidden>Copy command</button>
-            </div>
-            <p class="copy-status" role="status"></p>
-          </div>
-          <div>
-            <h3>Rust IDE</h3>
-            <div class="command-panel">
-              <span class="prompt" aria-hidden="true">$</span>
-              <pre><code>busygo rust uninstall</code></pre>
-              <button type="button" aria-label="Copy command for Rust" hidden>Copy command</button>
-            </div>
-            <p class="copy-status" role="status"></p>
-          </div>
-          <div>
-            <h3>Notes</h3>
-            <div class="command-panel">
-              <span class="prompt" aria-hidden="true">$</span>
-              <pre><code>busygo note uninstall</code></pre>
-              <button type="button" aria-label="Copy command for Notes" hidden>Copy command</button>
-            </div>
-            <p class="copy-status" role="status"></p>
-          </div>
-          <div>
-            <h3>All environments</h3>
-            <div class="command-panel">
-              <span class="prompt" aria-hidden="true">$</span>
-              <pre><code>busygo uninstall --all</code></pre>
-              <button type="button" aria-label="Copy command for all environments" hidden>Copy command</button>
-            </div>
-            <p class="copy-status" role="status"></p>
-          </div>
-        </div>
-      </details>
-      <details>
-        <summary>Uninstall and delete Docker volumes</summary>
-        <p class="notice warning"><strong>Permanent data loss:</strong> Adding <code>--purge</code> deletes the listed volumes, including editor state, saved Docker credentials, Rust toolchains and caches. Projects and notes on the host are safe.</p>
-        <p>For one environment, use its uninstall command with <code>--purge</code>, for example <code>busygo rust uninstall --purge</code>. The command below targets <strong>all three environments</strong>. Review the list and type <code>PURGE</code> to confirm.</p>
-        <div class="command-panel">
-          <span class="prompt" aria-hidden="true">$</span>
-          <pre><code>busygo uninstall --all --purge</code></pre>
-          <button type="button" aria-label="Copy command to uninstall all environments and delete volumes" hidden>Copy command</button>
-        </div>
-        <p class="copy-status" role="status"></p>
-      </details>
-      <details>
-        <summary>Remove the BusyGo CLI (optional)</summary>
-        <p>Run this last if you no longer need BusyGo. It removes only the launcher installed by the script. Your settings in <code>~/.config/devbox</code> and any remaining Docker resources stay in place.</p>
-        <div class="command-panel">
-          <span class="prompt" aria-hidden="true">$</span>
-          <pre><code>rm -f "$HOME/.local/bin/busygo"</code></pre>
-          <button type="button" aria-label="Copy command to remove the BusyGo CLI" hidden>Copy command</button>
-        </div>
-        <p class="copy-status" role="status"></p>
-      </details>
+      </div>
+
+      <dl class="commands">
+        <div><dt><code>busygo shell</code></dt><dd>Open a shell in your workspace</dd></div>
+        <div><dt><code>busygo status</code></dt><dd>Check the container and its image</dd></div>
+        <div><dt><code>busygo stop</code></dt><dd>Stop the container</dd></div>
+        <div><dt><code>busygo update</code></dt><dd>Update the container image</dd></div>
+        <div><dt><code>busygo config</code></dt><dd>Show your configured paths</dd></div>
+        <div><dt><code>busygo help</code></dt><dd>List all commands</dd></div>
+      </dl>
     </section>
   </main>
 
   <footer class="site-footer frame">
-    <span>Busyport · A portable development environment</span>
-    <a href="https://github.com/busymoood/Busyport">View source <span aria-hidden="true">↗</span></a>
+    <span>Busyport <span class="dot">·</span> A portable development environment</span>
+    <nav aria-label="Footer navigation">
+      <a href="https://github.com/busymoood/Busyport/blob/main/docs/README.md">Guides</a>
+      <a href="https://github.com/busymoood/Busyport/releases">Releases</a>
+      <a href="https://github.com/busymoood/Busyport">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
   </footer>
+
   <script>
     if (navigator.clipboard?.writeText) {
       document.querySelectorAll('.command-panel').forEach(panel => {
         const button = panel.querySelector('button');
-        const command = panel.querySelector('code');
-        const status = panel.nextElementSibling;
+        const status = panel.querySelector('.copy-status');
         button.hidden = false;
         button.addEventListener('click', async () => {
           try {
-            await navigator.clipboard.writeText(command.textContent);
-            status.textContent = 'Copied to clipboard.';
+            await navigator.clipboard.writeText(panel.querySelector('code').textContent);
+            status.textContent = 'Copied.';
           } catch {
-            status.textContent = 'Select the text and copy it manually.';
+            status.textContent = 'Select the command and copy it manually.';
           }
         });
       });
