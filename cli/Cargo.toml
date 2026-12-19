@@ -1,0 +1,12 @@
+[package]
+name = "busygo-rs"
+version = "0.1.0-alpha.1"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[dependencies]
+anyhow = "1"
+
+[lints.rust]
+unsafe_code = "forbid"
