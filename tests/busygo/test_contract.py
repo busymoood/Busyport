@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import pty
+import selectors
 import shutil
 import socket
 import subprocess
@@ -58,6 +59,8 @@ class Contract(unittest.TestCase):
             "PATH": str(tools), "HOME": tmp.name, "LC_ALL": "C",
             "DOCKER_HOST": "unix://" + tmp.name + "/no-docker.sock",
         }
+        if "LLVM_PROFILE_FILE" in os.environ:
+            self.env["LLVM_PROFILE_FILE"] = os.environ["LLVM_PROFILE_FILE"]
         if os.environ.get("BUSYGO_BIN"):
             self.env["BUSYGO_BIN"] = str(Path(os.environ["BUSYGO_BIN"]).resolve())
         else:
@@ -174,6 +177,36 @@ class Contract(unittest.TestCase):
             self.check_cli(["status"], [lookup(result="")], out="No devbox container found.\n")
         self.check_cli(["start"], [lookup(), docker("start", OLD)])
 
+    @unittest.skipUnless(os.environ.get("BUSYGO_BIN"), "requires both BusyGo executables")
+    def test_bash_and_rust_exclude_each_other_while_waiting_for_confirmation(self):
+        bash = ["bash", ROOT / "script/busygo.sh"]
+        rust = [self.env["BUSYGO_BIN"]]
+        for owner, contender in ((bash, rust), (rust, bash)):
+            with self.subTest(owner=owner):
+                steps = [
+                    docker("container", "ls", "-aq", "--no-trunc", "--filter", "name=^/devbox$"),
+                    docker("image", "ls", "--no-trunc", "--format", "{{.ID}}", IDE, out="sha256:a"),
+                ]
+                (self.home / "replies").write_text(json.dumps(steps))
+                with subprocess.Popen([*owner, "uninstall"], cwd=self.home, env=self.env,
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE) as proc:
+                    try:
+                        with selectors.DefaultSelector() as selector:
+                            selector.register(proc.stdout, selectors.EVENT_READ)
+                            self.assertTrue(selector.select(timeout=5), "no uninstall plan")
+                            self.assertIn(b"Local image:", proc.stdout.readline())
+                        other = subprocess.run([*contender, "stop"], cwd=self.home, env=self.env,
+                                               capture_output=True, timeout=5)
+                        self.assertEqual(other.returncode, 1)
+                        self.assertEqual(other.stderr, b"Error: another command is already running.\n")
+                        out, err = proc.communicate(b"n\n", timeout=5)
+                        self.assertEqual(proc.returncode, 0, err)
+                        self.assertIn(b"Cancelled.", out)
+                    finally:
+                        if proc.poll() is None:
+                            proc.kill()
+
     def test_first_start_pulls_missing_image_and_preserves_literal_paths(self):
         workspace = str(self.home / "$(touch unexpected) = project")
         self.config.write_text("DEVBOX_WORKSPACE=/ignored\nDEVBOX_ENV_FILE=/ignored\n")
@@ -207,6 +240,22 @@ class Contract(unittest.TestCase):
         self.env_file.unlink()
         self.check_cli(["start"], [lookup(result="")], code=1,
                        err=f"Error: environment file not found or unreadable: {self.env_file}\n")
+
+    def test_create_and_start_normalize_docker_failures(self):
+        prefix = [lookup(result=""), docker("image", "inspect", IDE)]
+        self.check_cli(["start"], prefix + [
+            create("devbox", self.ide_mounts(), IDE, code=125, err="cannot create\n"),
+        ], code=1, err="cannot create\n")
+        self.check_cli(["start"], prefix + [
+            create("devbox", self.ide_mounts(), IDE, out=NEW),
+            docker("start", NEW, code=125, err="cannot start\n"),
+            docker("rm", "-f", NEW, code=1),
+        ], code=1, err=f"cannot start\nCould not remove container {NEW}.\n")
+
+    def test_failed_pull_propagates_exit_status(self):
+        self.check_cli(["update"], [
+            lookup(), inspect("Config.Image", IDE), docker("pull", IDE, code=125, err="offline\n"),
+        ], code=125, err="offline\n")
 
     def test_platform_defaults_without_installer(self):
         for key in ("DEVBOX_WORKSPACE", "DEVBOX_HOST_HOME", "DEVBOX_ENV_FILE"):

@@ -3,7 +3,7 @@ use std::process::Command;
 use anyhow::{Result, bail, ensure};
 
 use crate::args::Action;
-use crate::docker::{create_and_start, docker, query, quiet, run};
+use crate::docker::{create_and_start, docker, normalize_failure, query, quiet, run};
 use crate::profile::{REPO, Settings};
 
 fn inspect(id: &str, format: &str) -> Result<String> {
@@ -16,18 +16,18 @@ fn same_image(id: &str, image: &str) -> Result<bool> {
     Ok(old == local)
 }
 
-pub(crate) fn replace(settings: &Settings, action: Action, id: &str, program: &str) -> Result<()> {
+pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &str) -> Result<()> {
     let name = settings.profile.name();
     let current = if id.is_empty() {
         settings.profile.image()
     } else {
         inspect(id, "{{.Config.Image}}")?
     };
-    let image = match &action {
+    let image = match action {
         Action::Switch(tag) => format!("{REPO}:{tag}"),
         _ => current.clone(),
     };
-    if action == Action::Recreate {
+    if *action == Action::Recreate {
         ensure!(
             !id.is_empty(),
             "no {name} container found; run {program} start first."
@@ -65,7 +65,7 @@ fn swap(name: &str, id: &str, create: &mut Command) -> Result<()> {
         if running {
             quiet(&["start", id])?;
         }
-        return Err(err);
+        return Err(normalize_failure(err));
     }
     if let Err(err) = create_and_start(create) {
         if run(&mut docker(&["rename", id, name])).is_err() {

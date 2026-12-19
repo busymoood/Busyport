@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Only for disposable GitHub-hosted Docker runners.
+set -euo pipefail
+[[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
+docker image inspect ghcr.io/busymoood/docker-ide:latest >/dev/null
+if docker container inspect devbox >/dev/null 2>&1 ||
+   [[ -n $(docker volume ls -q --filter 'name=^devbox-(local|docker)$') ]]; then
+  echo 'Refusing to use existing IDE resources.' >&2
+  exit 1
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+export HOME="$tmp" DEVBOX_ENV_FILE="$tmp/.ai.env"
+export DEVBOX_WORKSPACE="$tmp/my projects" DEVBOX_HOST_HOME="$tmp/share"
+unset SSH_AUTH_SOCK
+mkdir -p "$DEVBOX_WORKSPACE" "$DEVBOX_HOST_HOME"
+chmod 1777 "$DEVBOX_WORKSPACE"
+echo BUSYGO_TEST=first > "$DEVBOX_ENV_FILE"
+busygo() { bash tests/busygo/run.sh "$@"; }
+busygo
+busygo shell sh -es <<'SH'
+  test "$PWD" = /workspace
+  test -S /var/run/docker.sock
+  test "$BUSYGO_TEST" = first
+  touch ~/.local/marker
+  echo hello > project.txt
+SH
+busygo stop
+busygo start
+echo BUSYGO_TEST=second > "$DEVBOX_ENV_FILE"
+busygo recreate
+busygo shell sh -es <<'SH'
+  test "$BUSYGO_TEST" = second
+  test -f ~/.local/marker
+SH
+busygo uninstall <<< y
+docker volume inspect devbox-local >/dev/null
+busygo start
+busygo shell test -f /home/dev/.local/marker
+busygo uninstall --purge <<< PURGE
+if docker volume inspect devbox-local >/dev/null 2>&1; then exit 1; fi
+grep -qx hello "$DEVBOX_WORKSPACE/project.txt"

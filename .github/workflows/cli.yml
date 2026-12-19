@@ -31,15 +31,42 @@ jobs:
           cargo +stable clippy --locked --all-targets --all-features -- -D warnings
           cargo +stable test --locked
           cargo +stable build --locked
-      - name: Run the same contract against Rust
-        env:
-          BUSYGO_BIN: ${{ github.workspace }}/cli/target/debug/busygo-rs
-        run: |
-          python3 -B tests/busygo/test_contract.py
-          bash script/test-busygo-uninstall.sh
   msrv:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - run: rustup toolchain install 1.89.0 --profile minimal
       - run: cargo +1.89.0 test --locked --manifest-path cli/Cargo.toml
+
+  docker:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    needs: [check, msrv]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+        cli: [bash, rust]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Select candidate
+        if: matrix.cli == 'rust'
+        run: |
+          cargo build --locked --manifest-path cli/Cargo.toml
+          echo "BUSYGO_BIN=$GITHUB_WORKSPACE/cli/target/debug/busygo-rs" >> "$GITHUB_ENV"
+      - name: Load Busyport v1.4.0 images on the disposable runner
+        run: |
+          repo=ghcr.io/busymoood/docker-ide
+          load() {
+            docker pull "$repo@sha256:$2"
+            docker tag "$repo@sha256:$2" "$repo:$1"
+          }
+          load latest 75210d82a150dbc12d70e9fcb33c10b427f50b5e2797c83a7c47e25d050ed2cc
+          load notes 46d382040e54a3a03c423a067e88b60b6af440ac775b2974093110096e34aad4
+          load rust 6635804bd599a06bd408732cc60a2b6bad16f45e58e43fcab06484cfe9152725
+      - name: Exercise all profiles
+        run: |
+          bash tests/busygo/ide.sh
+          bash script/test-busygo-note.sh
+          bash script/test-busygo-rust.sh
