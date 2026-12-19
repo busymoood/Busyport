@@ -7,9 +7,8 @@ mod uninstall;
 use std::env;
 use std::fs::{self, File, OpenOptions};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
-use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::{ExitCode, ExitStatus, Stdio};
+use std::process::{ExitCode, Stdio};
 
 use anyhow::{Context, Result, bail, ensure};
 use args::Action;
@@ -88,7 +87,7 @@ fn run() -> Result<()> {
             }
         }
         Action::Update | Action::Switch(_) | Action::Recreate => {
-            replace::replace(&settings, action, &id, &program)?;
+            replace::replace(&settings, &action, &id, &program)?;
         }
         other => {
             ensure!(
@@ -111,11 +110,8 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            if let Some(status) = error.downcast_ref::<ExitStatus>() {
-                let code = status
-                    .code()
-                    .unwrap_or_else(|| 128 + status.signal().unwrap_or(1));
-                return ExitCode::from(u8::try_from(code).unwrap_or(1));
+            if let Some(status) = error.downcast_ref::<docker::Reported>() {
+                return status.0;
             }
             eprintln!("Error: {error:#}");
             ExitCode::FAILURE

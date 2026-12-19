@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::io::{self, IsTerminal};
-use std::os::unix::process::CommandExt;
-use std::process::{Command, ExitStatus, Stdio};
+use std::os::unix::process::{CommandExt, ExitStatusExt};
+use std::process::{Command, ExitCode, ExitStatus, Stdio};
 
 use anyhow::{Context, Result};
 
@@ -13,9 +13,32 @@ pub(crate) fn docker(args: &[&str]) -> Command {
     cmd
 }
 
+// Docker already wrote its diagnostic to the inherited stderr.
+#[derive(Debug)]
+pub(crate) struct Reported(pub(crate) ExitCode);
+
+impl std::fmt::Display for Reported {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("docker command failed")
+    }
+}
+
+pub(crate) fn normalize_failure(error: anyhow::Error) -> anyhow::Error {
+    if error.is::<Reported>() {
+        anyhow::Error::msg(Reported(ExitCode::FAILURE))
+    } else {
+        error
+    }
+}
+
 fn check(status: ExitStatus) -> Result<()> {
     if !status.success() {
-        return Err(anyhow::Error::msg(status));
+        let code = status
+            .code()
+            .unwrap_or_else(|| 128 + status.signal().unwrap_or(1));
+        return Err(anyhow::Error::msg(Reported(ExitCode::from(
+            u8::try_from(code).unwrap_or(1),
+        ))));
     }
     Ok(())
 }
@@ -44,12 +67,12 @@ pub(crate) fn query(args: &[&str]) -> Result<String> {
 }
 
 pub(crate) fn create_and_start(cmd: &mut Command) -> Result<()> {
-    let id = capture(cmd)?;
+    let id = capture(cmd).map_err(normalize_failure)?;
     if let Err(err) = quiet(&["start", &id]) {
         if quiet(&["rm", "-f", &id]).is_err() {
             eprintln!("Could not remove container {id}.");
         }
-        return Err(err);
+        return Err(normalize_failure(err));
     }
     Ok(())
 }
