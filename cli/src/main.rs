@@ -2,6 +2,7 @@ mod args;
 mod docker;
 mod profile;
 mod replace;
+mod uninstall;
 
 use std::env;
 use std::fs::{self, File, OpenOptions};
@@ -44,9 +45,9 @@ fn run() -> Result<()> {
     }
     let home = env::var_os("HOME").context("HOME is unset")?;
     let home = Path::new(&home);
-    if matches!(action, Action::Uninstall { .. }) {
+    if let Action::Uninstall { all, purge } = action {
         let _guard = lock(home)?;
-        bail!("uninstall not yet ported");
+        return uninstall::uninstall(profile, all, purge);
     }
     let settings = Settings::load(home, profile)?;
     let guard = action.mutates().then(|| lock(home)).transpose()?;
