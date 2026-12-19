@@ -44,7 +44,7 @@ case "$1 $2" in
 esac
 EOF
 chmod +x "$tmp/docker"
-busygo() { bash tests/busygo/run.sh "$@" >/dev/null; }
+busygo() { "${BUSYGO_BIN:?}" "$@" >/dev/null; }
 repo=ghcr.io/busymoood/docker-ide
 busygo uninstall --all </dev/null
 busygo rust uninstall --purge <<< y

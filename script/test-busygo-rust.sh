@@ -24,7 +24,7 @@ mkdir -p "$tmp/.config/devbox" "$tmp/Rust Projects" "$tmp/share" "$tmp/default"
 chmod 1777 "$tmp/Rust Projects"
 touch "$DEVBOX_ENV_FILE"
 printf 'DEVBOX_RUST_WORKSPACE=%s/Rust Projects\n' "$tmp" > "$tmp/.config/devbox/config"
-busygo() { bash tests/busygo/run.sh rust "$@"; }
+busygo() { "${BUSYGO_BIN:?}" rust "$@"; }
 
 busygo </dev/null
 busygo status | grep devbox-rust

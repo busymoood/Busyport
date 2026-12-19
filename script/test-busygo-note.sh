@@ -23,10 +23,12 @@ vault="$tmp/my notes"
 mkdir -p "$vault" "$HOME/.config/devbox"
 chmod 1777 "$vault"
 printf 'DEVBOX_WORKSPACE=/unused\n' > "$HOME/.config/devbox/config"
-busygo() { bash tests/busygo/run.sh note "$@"; }
+busygo() { "${BUSYGO_BIN:?}" note "$@"; }
 
 if DEVBOX_NOTES_WORKSPACE="$tmp/missing" busygo start; then exit 1; fi
-printf '%s\n' "$vault" | script -qec 'bash tests/busygo/run.sh note start' /dev/null
+# Expand the path in the child shell, preserving spaces.
+# shellcheck disable=SC2016
+printf '%s\n' "$vault" | script -qec '"$BUSYGO_BIN" note start' /dev/null
 grep -Fxq "DEVBOX_NOTES_WORKSPACE=$vault" "$HOME/.config/devbox/config"
 grep -Fxq 'DEVBOX_WORKSPACE=/unused' "$HOME/.config/devbox/config"
 busygo </dev/null

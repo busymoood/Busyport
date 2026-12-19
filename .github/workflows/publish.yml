@@ -61,8 +61,11 @@ jobs:
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Test BusyGo uninstall with simulated Docker resources
-        run: bash script/test-busygo-uninstall.sh
+      - name: Build and test BusyGo
+        run: |
+          cargo test --locked --manifest-path cli/Cargo.toml
+          cargo build --locked --manifest-path cli/Cargo.toml
+          echo "BUSYGO_BIN=$GITHUB_WORKSPACE/cli/target/debug/busygo" >> "$GITHUB_ENV"
 
       - name: Build notes for the runner
         uses: docker/build-push-action@v7
