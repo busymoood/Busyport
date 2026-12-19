@@ -1,5 +1,6 @@
 """Black-box BusyGo tests. Run from the checkout with Python 3."""
 
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -156,12 +157,22 @@ class Contract(unittest.TestCase):
             name = "devbox-" + profile
             self.check_cli([profile, "start"], [lookup(name), docker("start", OLD)])
             self.check_cli([profile], [
-                lookup(name), docker("start", OLD),
-                docker("exec", "-i", "-w", workdir, name, "zsh"),
+                lookup(name), dict(docker("start", OLD), locked=True),
+                dict(docker("exec", "-i", "-w", workdir, name, "zsh"), locked=False),
             ])
         self.check_cli(["shell"], [
             lookup(), docker("exec", "-i", "-t", "-w", "/workspace", "devbox", "zsh"),
         ], tty=True, out=None)
+
+    def test_shared_lock_blocks_mutations_only(self):
+        with (self.config.parent / "busygo.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            for args in (["start"], ["rust", "stop"], ["note", "restart"],
+                         ["update"], ["switch", "main"], ["recreate"], ["uninstall", "--all"]):
+                with self.subTest(args=args):
+                    self.check_cli(args, code=1, err="Error: another command is already running.\n")
+            self.check_cli(["status"], [lookup(result="")], out="No devbox container found.\n")
+        self.check_cli(["start"], [lookup(), docker("start", OLD)])
 
     def test_first_start_pulls_missing_image_and_preserves_literal_paths(self):
         workspace = str(self.home / "$(touch unexpected) = project")

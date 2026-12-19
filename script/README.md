@@ -29,6 +29,12 @@ the file and supply the initial defaults. Rerunning the installer refreshes
 BusyGo and keeps existing configuration and credentials. After changing paths
 or `.ai.env`, run `busygo recreate` to apply them to an existing container.
 
+Commands that change containers share `~/.config/devbox/busygo.lock` across
+profiles and installations. The file stays in place after the command exits;
+the operating system releases the lock. Leave the file in place. Update any
+older Bash copies before using multiple installations together: BusyGo 1.4.0
+locks only its own script file. An open shell does not hold the lock.
+
 ## Uninstall
 
 ```bash
