@@ -347,6 +347,27 @@ p.copy-status { min-height: 1.4rem; margin: .35rem 0 0; font-size: .875rem; colo
 .maintenance summary::marker, .maintenance summary:hover { color: var(--orange); }
 .maintenance summary + p { margin-top: 0; }
 .maintenance .command-panel { margin-inline: 0; }
+.maintenance p { max-width: 80ch; }
+.notice {
+  padding: .8rem 1rem;
+  border-left: .2rem solid var(--orange);
+  background: var(--panel);
+}
+.notice strong { color: var(--orange); }
+.notice.warning {
+  border-color: var(--red);
+  background: #ff573f12;
+}
+.warning strong { color: #ff8977; }
+.environments {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: .5rem 1.5rem;
+  margin-top: 1.5rem;
+}
+.environments h3 { margin: 0; font-size: 1rem; color: var(--text); }
+.environments .command-panel { width: 100%; margin-top: .6rem; }
+.environments pre { flex: 1; }
 
 .site-footer {
   border-top: 1px solid var(--line);

@@ -37,6 +37,10 @@ Manage the image and configuration:
   switch TAG                 Pull and switch to TAG (example: switch dev-jfi).
   recreate                   Replace the container using the same image to
                              apply new settings or refresh SSH agent forwarding.
+  uninstall [--purge]        Stop and remove the container and its local image.
+                             Use rust uninstall or note uninstall for one variant.
+                             --purge also deletes that profile's named volumes.
+  uninstall --all [--purge]  Uninstall all three profiles after confirmation.
 
 First run:
   Make sure Docker works without sudo and install flock (util-linux on Linux,
@@ -209,6 +213,96 @@ open_shell() {
   exec docker exec "${exec_options[@]}" -w "$workdir" "$name" "$@"
 }
 
+lock_changes() {
+  command -v flock >/dev/null || error 'flock is required (util-linux on Linux; brew install flock on macOS).'
+  exec 9<"${BASH_SOURCE[0]}"
+  flock -n 9 || error 'another command is already running.'
+}
+
+# Collect the full plan before prompting or stopping any container.
+plan_uninstall() {
+  local name=$1 image="$repository:$2" id info image_id= local_id volume
+  shift 2
+  id=$(docker container ls -aq --no-trunc --filter "name=^/${name}$")
+  if [[ -n $id ]]; then
+    info=$(docker container inspect --format '{{.Config.Image}} {{.Image}}' "$id")
+    read -r image image_id <<< "$info"
+    [[ $image == "$repository:"* ]] || error "refusing to remove $name: unexpected image $image"
+    printf 'Container: %s (%s)\n' "$name" "$image"
+    containers+=("$id")
+  fi
+
+  local_id=$(docker image ls --no-trunc --format '{{.ID}}' "$image")
+  if [[ -n $local_id ]]; then
+    if [[ -n $image_id && $local_id != "$image_id" ]]; then
+      printf 'Keeping %s: the tag now points to a different image.\n' "$image"
+    else
+      printf 'Local image: %s\n' "$image"
+      images+=("$image")
+      image_ids+=("$local_id")
+    fi
+  fi
+  if [[ $purge == true ]]; then
+    for volume in "$@"; do
+      if [[ $'\n'$existing_volumes$'\n' == *$'\n'"$volume"$'\n'* ]]; then
+        printf 'Delete volume: %s\n' "$volume"
+        volumes+=("$volume")
+      fi
+    done
+  fi
+}
+
+uninstall() {
+  local all=false purge=false option existing_volumes= reply= id running i image users volume failed=0
+  local containers=() images=() image_ids=() volumes=()
+  for option in "$@"; do
+    case "$option" in
+      --all) [[ $profile == ide ]] || error '--all requires busygo uninstall'; all=true ;;
+      --purge) purge=true ;;
+      *) error "unknown uninstall option: $option" ;;
+    esac
+  done
+  lock_changes
+  if [[ $purge == true ]]; then existing_volumes=$(docker volume ls -q); fi
+  if [[ $profile == ide ]]; then plan_uninstall devbox latest devbox-local devbox-docker; fi
+  if [[ $profile == rust || $all == true ]]; then
+    plan_uninstall devbox-rust rust devbox-rust-{local,docker,toolchains,registry,git}
+  fi
+  if [[ $profile == note || $all == true ]]; then plan_uninstall devbox-note notes devbox-note-local; fi
+  if (( ${#containers[@]} + ${#images[@]} + ${#volumes[@]} == 0 )); then
+    echo 'Nothing to uninstall.'
+    return 0
+  fi
+  echo 'Host files are preserved. Unsaved work and container-only changes will be lost.'
+  if [[ $purge == true ]]; then
+    printf 'Permanently delete the listed resources, including volume data? Type PURGE: '
+    read -r reply && [[ $reply == PURGE ]] || { echo 'Cancelled.'; return 0; }
+  else
+    printf 'Keep persistent volumes and uninstall? [y/N] '
+    read -r reply && [[ $reply == [yY] || $reply == yes ]] || { echo 'Cancelled.'; return 0; }
+  fi
+
+  for id in ${containers[@]+"${containers[@]}"}; do
+    running=$(docker container inspect --format '{{.State.Running}}' "$id")
+    if [[ $running == true ]]; then docker stop "$id" >/dev/null; fi
+    docker rm "$id" >/dev/null
+  done
+  for ((i=0; i<${#images[@]}; i++)); do
+    image=${images[i]}
+    users=$(docker container ls -aq --filter "ancestor=${image_ids[i]}")
+    if [[ -n $users || $(docker image inspect --format '{{.Id}}' "$image") != "${image_ids[i]}" ]]; then
+      printf 'Keeping %s: in use or tag changed.\n' "$image"
+    else
+      docker image rm "$image" || failed=1
+    fi
+  done
+  for volume in ${volumes[@]+"${volumes[@]}"}; do
+    docker volume rm "$volume" || failed=1
+  done
+  if (( failed )); then error 'Some resources could not be removed. Check the Docker errors above.'; fi
+  echo 'Uninstall complete.'
+}
+
 profile=ide
 name=devbox
 workdir=/workspace
@@ -235,6 +329,10 @@ fi
 case "$command" in
   help|-h|--help)
     usage
+    exit 0
+    ;;
+  uninstall)
+    uninstall "$@"
     exit 0
     ;;
   switch)
@@ -291,9 +389,7 @@ ssh_options=()
 case "$command" in
   start|stop|restart|update|switch|recreate)
     # Allow only one command from this copy of the script to make changes at a time.
-    command -v flock >/dev/null || error 'flock is required (util-linux on Linux; brew install flock on macOS).'
-    exec 9<"${BASH_SOURCE[0]}"
-    flock -n 9 || error 'another command is already running.'
+    lock_changes
     ;;
 esac
 
