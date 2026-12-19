@@ -5,25 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-19
 
 ### Added
 
-- Add a release `install.sh` that detects the host platform, verifies the
-  matching archive checksum and installs `busygo` in `~/.local/bin` without
-  `sudo`. The README, guides and site document the one-line installation
-  alongside direct archive downloads.
+- Add a hosted release installer for BusyGo and document its usage. (b0c25da, 58671a1)
+- Publish verified native BusyGo release artifacts for 30 days. (3209a63)
+- Configure the projects directory on first launch. (436ea30)
+- Add the BusyGo Rust command parser and a shared mutation lock. (561bb2b)
+- Resolve profile settings and manage container sessions. (640f0e1)
+- Replace containers with rollback support. (c0f1a1c)
+- Confirm and scope profile removal. (b588702)
+- Capture the Bash CLI contract in tests. (c883daf)
+- Verify migration parity and preserve Docker failure codes. (b7e86f5)
+- Run isolated checks on the migration branch. (dec82bb)
+- Check Rust and Bash on pull requests. (a520f9b)
+- Add BeautifulRust skills for opencode development. (9f605f2)
+- Prepare Rust development tools in the devcontainer. (5338943)
 
 ### Changed
 
-- BusyGo 2 uses one native Rust executable. First launch asks for a projects
-  directory. Use `busygo config` to inspect paths and `busygo config edit`
-  to change them.
-- Native archives and SHA-256 checksums replace the v1 Bash launcher and
-  installer. Follow the [migration guide](docs/installation.md#coming-from-v1)
-  before upgrading.
-- Docker builds now use `docker/Dockerfile` with the repository root as context.
-  The three profiles retain their existing images, mounts and volume names.
+- Redesign the Busyport landing page for BusyGo 2 and add the install command. (20f5926, cc716f7)
+- Simplify the README and document migration to the Rust CLI. (b29c16b)
+- Point installations to stable releases and keep preview builds separate. (a7e3058)
+- Prepare BusyGo 2.0.0-alpha.1 and simplify command help. (3e9c305)
+- Group Docker sources, tool configuration, AI actions, and tests in the repository. (5984157)
+- Verify native archives in CI and gate releases on merged stable tags; publish only stable tags after testing rebuilt images on native runners. (b470b05, aa921b5)
+- Document the Rust CLI implementation with rustdoc. (e29dd81)
+- Default contract test runs to the local BusyGo build. (6035013)
+- Isolate Docker profile failures and handle runner permissions in tests. (3c61e5d)
+
+### Removed
+
+- Retire the Bash launcher and installer. (14f96ad)
+
+### Fixed
+
+- Share the BusyGo mutation lock across installations. (b7c51dd)
+
+### Security
+
+- Use stable release publications restricted to merged stable tags for release gating. (b470b05)
 
 ## [1.4.0] - 2026-12-19
 
