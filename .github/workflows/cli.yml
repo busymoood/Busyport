@@ -119,7 +119,7 @@ jobs:
         run: bash tests/busygo/ide.sh
       - name: Exercise Notes
         if: ${{ !cancelled() }}
-        run: bash script/test-busygo-note.sh
+        run: bash tests/busygo/test-busygo-note.sh
       - name: Exercise Rust
         if: ${{ !cancelled() }}
-        run: bash script/test-busygo-rust.sh
+        run: bash tests/busygo/test-busygo-rust.sh

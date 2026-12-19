@@ -236,7 +236,7 @@ class ActionsTest(unittest.TestCase):
         self.init_repo()
         self.git("tag", "v1.0")
         self.git("commit", "--allow-empty", "-m", "Feature title")
-        rtp = ROOT.parent / "neovim"
+        rtp = ROOT.parent.parent / "configs" / "neovim"
         if not rtp.is_dir():
             rtp = ROOT.parent / "nvim"
         env = self.env | {"AI_TEST_NVIM_RTP": str(rtp), "AI_TEST_NVIM_PARSERS": os.environ.get("AI_TEST_NVIM_PARSERS", "")}

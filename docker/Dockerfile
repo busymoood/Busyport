@@ -19,7 +19,7 @@ ENV DEVBOX_CONTAINER=1
 USER root
 
 # --- Base system tools -------------------------------------------------------
-RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
+RUN --mount=type=bind,source=docker/tools/apt-install.sh,target=/tmp/apt-install.sh \
     sh /tmp/apt-install.sh \
     curl \
     git \
@@ -41,11 +41,11 @@ RUN set -eux; \
     groupadd --gid 1000 dev; \
     useradd --uid 1000 --gid dev --create-home --shell "$SHELL" dev
 
-COPY --chmod=0755 devbox-agent-relay /usr/local/bin/devbox-agent-relay
+COPY --chmod=0755 docker/tools/devbox-agent-relay /usr/local/bin/devbox-agent-relay
 
 FROM base AS tools
 ENV DOCKER_HOST=unix:///var/run/docker.sock
-RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
+RUN --mount=type=bind,source=docker/tools/apt-install.sh,target=/tmp/apt-install.sh \
     sh /tmp/apt-install.sh wget gnupg fd-find fzf build-essential clangd clang-format \
       unzip xz-utils jq python3 sudo \
     && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
@@ -78,7 +78,7 @@ RUN set -eux; \
 # CLI + compose/buildx plugins only: no dockerd runs in the container. The CLI
 # reaches the host daemon through the bind-mounted /var/run/docker.sock.
 # Official Docker apt repo, multi-arch via dpkg --print-architecture.
-RUN --mount=type=bind,source=script/apt-install.sh,target=/tmp/apt-install.sh \
+RUN --mount=type=bind,source=docker/tools/apt-install.sh,target=/tmp/apt-install.sh \
     set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
     install -m 0755 -d /etc/apt/keyrings; \
@@ -131,14 +131,14 @@ RUN set -eux; \
     chown -R dev:dev /home/dev/.tmux
 
 # --- User configs baked into the image --------------------------------------
-# The content is versioned in this repository (zshrc/, neovim/, lazygit/): no
+# The content is versioned in this repository under configs/: no
 # network clone at container startup. /opt/devbox-config stays in the image
 # layer and is not overwritten by the ~/.local volume; the symlinks live in
 # $HOME.
-COPY zshrc/zshrc        /opt/devbox-config/zshrc
-COPY zshrc/tmux.conf    /opt/devbox-config/tmux.conf
-COPY neovim/            /opt/devbox-config/nvim/
-COPY lazygit/           /opt/devbox-config/lazygit/
+COPY configs/zsh/zshrc        /opt/devbox-config/zshrc
+COPY configs/zsh/tmux.conf    /opt/devbox-config/tmux.conf
+COPY configs/neovim/          /opt/devbox-config/nvim/
+COPY configs/lazygit/         /opt/devbox-config/lazygit/
 
 # Configs are baked as-is: host-vs-image differences are guarded in zshrc by
 # $DEVBOX_CONTAINER, so no build-time patching of the source is needed.
@@ -213,12 +213,12 @@ RUN set -eux; \
     plugin ellisonleao/gruvbox.nvim 154eb5ff5b96d0641307113fa385eaf0d36d9796 89c22928139dc162ebc9e9a48bfdaea90e5c3a56ce05a0666a07e3f3d6eb029d; \
     install -d -o dev -g dev /notes /home/dev/.local /home/dev/.config; \
     touch /home/dev/.zshrc; chown dev:dev /home/dev/.zshrc
-COPY --chown=dev:dev neovim-notes/ /home/dev/.config/nvim/
-COPY --chmod=0755 script/notes-entrypoint.sh /usr/local/bin/notes-entrypoint
+COPY --chown=dev:dev configs/neovim-notes/ /home/dev/.config/nvim/
+COPY --chmod=0755 docker/entrypoints/notes-entrypoint.sh /usr/local/bin/notes-entrypoint
 USER dev
 WORKDIR /notes
 ENV OBSIDIAN_VAULT_PATH=/notes
-RUN --network=none --mount=type=bind,source=script/test-notes.lua,target=/tmp/test-notes.lua \
+RUN --network=none --mount=type=bind,source=tests/docker/test-notes.lua,target=/tmp/test-notes.lua \
     XDG_STATE_HOME=/tmp/nvim-test timeout 30 nvim --headless -i NONE -c 'luafile /tmp/test-notes.lua' -c 'cquit' \
     && test -f /tmp/nvim-test/passed && rm -rf /tmp/nvim-test
 ENTRYPOINT ["/usr/local/bin/notes-entrypoint"]
@@ -228,7 +228,7 @@ FROM tools AS ide
 COPY --from=editor /opt/nvim /opt/nvim
 RUN ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim
 
-# These grammar revisions match neovim/lazy-lock.json's nvim-treesitter
+# These grammar revisions match configs/neovim/lazy-lock.json's nvim-treesitter
 # parser table. Ship the AI Actions parsers even before LazyVim's first run.
 RUN set -eux; \
     unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
@@ -286,23 +286,23 @@ RUN set -eux; \
     aichat --version
 
 # --- Bootstrap + SSH agent relay --------------------------------------------
-COPY onstart.sh /tmp/onstart.sh
+COPY docker/entrypoints/onstart.sh /tmp/onstart.sh
 RUN install -m 0755 /tmp/onstart.sh /usr/local/bin/onstart && rm /tmp/onstart.sh
 
 # Copy only the versioned AIChat files; credentials are supplied at runtime.
-COPY aichat/config.yaml /opt/devbox-config/aichat/config.yaml
-COPY aichat/roles/gitcommit.md aichat/roles/changelog.md aichat/roles/busyport-*.md /opt/devbox-config/aichat/roles/
+COPY ai/aichat/config.yaml /opt/devbox-config/aichat/config.yaml
+COPY ai/aichat/roles/gitcommit.md ai/aichat/roles/changelog.md ai/aichat/roles/busyport-*.md /opt/devbox-config/aichat/roles/
 RUN install -d -o dev -g dev /home/dev/.config/aichat/roles \
     && ln -s /opt/devbox-config/aichat/config.yaml /home/dev/.config/aichat/config.yaml \
     && ln -s /opt/devbox-config/aichat/roles/gitcommit.md /home/dev/.config/aichat/roles/gitcommit.md \
     && ln -s /opt/devbox-config/aichat/roles/changelog.md /home/dev/.config/aichat/roles/changelog.md
 
-COPY ai-actions/actions.json ai-actions/busyport-ai /opt/devbox-config/ai-actions/
+COPY ai/actions/actions.json ai/actions/busyport-ai /opt/devbox-config/ai-actions/
 RUN chmod 0755 /opt/devbox-config/ai-actions/busyport-ai \
     && ln -s /opt/devbox-config/ai-actions/busyport-ai /usr/local/bin/busyport-ai
 
 USER dev
-RUN --network=none --mount=type=bind,source=ai-actions/tests,target=/opt/devbox-config/ai-actions/tests \
+RUN --network=none --mount=type=bind,source=ai/actions/tests,target=/opt/devbox-config/ai-actions/tests \
     busyport-ai doctor \
     && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s /opt/devbox-config/ai-actions/tests -v
 
@@ -369,7 +369,7 @@ RUN set -eux; \
       --default-toolchain stable --component rust-analyzer,rust-src,rustfmt,clippy; \
     rm /tmp/rustup-init; \
     mkdir -p "$CARGO_HOME/registry" "$CARGO_HOME/git"
-RUN --network=none --mount=type=bind,source=script/test-rust.lua,target=/tmp/test-rust.lua \
+RUN --network=none --mount=type=bind,source=tests/docker/test-rust.lua,target=/tmp/test-rust.lua \
     set -eux; \
     rust-analyzer --version; \
     test -d "$(rustc --print sysroot)/lib/rustlib/src/rust/library"; \

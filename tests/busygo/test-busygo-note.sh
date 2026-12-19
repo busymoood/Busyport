@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Integration test for a clean Docker runner with the local :notes tag.
 set -euo pipefail
-trap 'echo "::error file=script/test-busygo-note.sh,line=$LINENO::Notes check failed (exit $?)"' ERR
+trap 'echo "::error file=tests/busygo/test-busygo-note.sh,line=$LINENO::Notes check failed (exit $?)"' ERR
 
 docker image inspect ghcr.io/busymoood/docker-ide:notes >/dev/null
 if docker container inspect devbox-note >/dev/null 2>&1 ||

@@ -71,12 +71,13 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: docker/Dockerfile
           target: notes
           load: true
           tags: ${{ env.IMAGE }}:notes
 
       - name: Exercise BusyGo with a temporary vault
-        run: bash script/test-busygo-note.sh
+        run: bash tests/busygo/test-busygo-note.sh
 
       - name: Login to GHCR
         uses: docker/login-action@v4
@@ -104,6 +105,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: docker/Dockerfile
           target: ide
           platforms: linux/amd64,linux/arm64
           push: true
@@ -154,6 +156,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: docker/Dockerfile
           target: notes
           platforms: linux/amd64,linux/arm64
           push: true
@@ -203,6 +206,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: docker/Dockerfile
           target: rust
           platforms: linux/${{ matrix.arch }}
           build-args: RUST_BASE=${{ env.IMAGE }}@${{ needs.build-and-push.outputs.ide_digest }}
