@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-19
+
+### Added
+
+- **busygo**: Add uninstall command for containers, images, and volumes. (256d553)
+- **notes**: Add wiki link completion and conceal aliases. (8ece251)
+- **neovim**: Enable the LazyVim Rust extra (crates.nvim, rustaceanvim) in the Rust image via a `DEVBOX_RUST` flag, with updated plugin config, tests, and README. (8acf3d5)
+- **site**: Add collapsible reinstall and uninstall instructions with copyable command panels. (c814d32)
+- **notes**: Support following and copying web links, and copying selections or lines to the system clipboard. (736b99f)
+- **rust**: Add the BusyGo Rust IDE, bundling rustup, Cargo, rust-analyzer, rust-src, Clippy and rustfmt, with persisted toolchains/caches and native CI builds publishing a combined multi-architecture image. (a5d5143)
+- **notes**: Add the BusyGo Note image and Obsidian workspace, including offline Neovim with Gruvbox Dark, relative line numbers, Flash, note search, Zen mode, isolated container lifecycle, documentation, tests, and multi-architecture publication. (28ea346)
+
+### Changed
+
+- **devbox**: Share base and editor stages across images, separating IDE tools from shared Ubuntu and Neovim layers; verify French spell files against pinned checksums and fall back to alternate Vim mirrors. (8f9985a)
+- **docs**: Restructure setup and environment documentation for both devcontainer development and standalone use on macOS or Linux. (9d0c099)
+
 ## [1.3.0] - 2026-12-16
 
 ### Added
