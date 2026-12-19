@@ -22,10 +22,10 @@ vault="$tmp/my notes"
 mkdir -p "$vault" "$HOME/.config/devbox"
 chmod 1777 "$vault"
 printf 'DEVBOX_WORKSPACE=/unused\n' > "$HOME/.config/devbox/config"
-busygo() { bash script/busygo.sh note "$@"; }
+busygo() { bash tests/busygo/run.sh note "$@"; }
 
 if DEVBOX_NOTES_WORKSPACE="$tmp/missing" busygo start; then exit 1; fi
-printf '%s\n' "$vault" | script -qec 'bash script/busygo.sh note start' /dev/null
+printf '%s\n' "$vault" | script -qec 'bash tests/busygo/run.sh note start' /dev/null
 grep -Fxq "DEVBOX_NOTES_WORKSPACE=$vault" "$HOME/.config/devbox/config"
 grep -Fxq 'DEVBOX_WORKSPACE=/unused' "$HOME/.config/devbox/config"
 busygo </dev/null
