@@ -9,8 +9,9 @@
 Start Docker on **macOS (Apple Silicon)** or **Linux (AMD64 or ARM64)**.
 BusyGo is the command you run on the host. You don't need Rust.
 
-1. [Download BusyGo 2 preview](https://github.com/busymoood/Busyport/actions/workflows/ci.yml?query=branch%3Afeat%2Fbusygo-rust).
-   Sign in and open the latest successful run. Under **Artifacts**, get your archive and `SHA256SUMS`.
+1. Download BusyGo from [Releases](https://github.com/busymoood/Busyport/releases):
+   macOS Apple Silicon, Linux AMD64 or Linux ARM64. Get `SHA256SUMS` too.
+   Testing an unreleased build? Use the [preview artifacts](docs/installation.md#preview-builds).
 2. [Verify and extract the archive](docs/installation.md#verify-and-try-it).
 3. From the extracted directory, run:
 

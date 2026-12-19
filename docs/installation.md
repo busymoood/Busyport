@@ -1,8 +1,14 @@
 # Install BusyGo 2
 
-BusyGo 2 is in preview. Sign in to GitHub and open a successful
+Download BusyGo and `SHA256SUMS` from the same
+[GitHub Release](https://github.com/busymoood/Busyport/releases). For a change
+that has not been released yet, use the preview builds below.
+
+## Preview builds
+
+Sign in to GitHub and open a successful
 [Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml?query=branch%3Afeat%2Fbusygo-rust).
-Scroll to **Artifacts**. Downloads expire after 30 days.
+Scroll to **Artifacts**. Preview images and downloads expire after 30 days.
 
 ## Coming from v1?
 
@@ -15,8 +21,7 @@ Avoid running an old launcher while the new one is modifying containers.
 ## Choose an archive
 
 Run `uname -sm` in the terminal where you run Docker. WSL 2 validation is pending.
-Download the archive and `SHA256SUMS` from the **same build**. Once v2 ships,
-both will be available from [Releases](https://github.com/busymoood/Busyport/releases).
+Download the archive and `SHA256SUMS` from the **same build**.
 
 | `uname -sm` | Archive |
 | --- | --- |
