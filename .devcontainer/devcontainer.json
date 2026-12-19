@@ -1,9 +1,9 @@
 // The image is self-describing: mounts (state volumes + host Docker socket),
 // containerEnv (SSH_AUTH_SOCK) and postStartCommand (agent relay + bootstrap)
-// all come from its `devcontainer.metadata` label (see Dockerfile).
+// all come from the Rust base image's `devcontainer.metadata` label.
 // This repo also demonstrates loading optional AI keys from a local env file.
 {
-  "image": "ghcr.io/busymoood/docker-ide:latest",
+  "build": { "dockerfile": "Dockerfile" },
   "initializeCommand": [
     "sh", "-c",
     "if [ ! -e \"$1/.ai.env\" ]; then umask 077; cp -n \"$1/.ai.env.example\" \"$1/.ai.env\"; fi",
