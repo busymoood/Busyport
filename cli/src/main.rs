@@ -38,6 +38,10 @@ fn run() -> Result<()> {
     let program = args.next().context("missing executable name")?;
     let program = program.to_string_lossy();
     let (profile, action) = args::parse(&program, args.collect())?;
+    if action == Action::Version {
+        println!("busygo {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if action == Action::Help {
         print!("{}", include_str!("help.txt"));
         return Ok(());
@@ -52,7 +56,8 @@ fn run() -> Result<()> {
     let guard = action.mutates().then(|| lock(home)).transpose()?;
     let name = profile.name();
     let filter = format!("name=^/{name}$");
-    let id = query(&["container", "ls", "-aq", "--filter", &filter])?;
+    let id = query(&["container", "ls", "-aq", "--filter", &filter])
+        .context("cannot query Docker; check that Docker is installed and running")?;
     match action {
         Action::Status if id.is_empty() => println!("No {name} container found."),
         Action::Status => docker::run(&mut docker(&[
