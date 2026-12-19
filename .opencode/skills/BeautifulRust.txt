@@ -1,0 +1,7 @@
+Source: https://github.com/morganlinton/BeautifulRust
+Revision: 355776404b0a115df476401f86e3cbe2bc9cd15d
+License: MIT (see BeautifulRust.LICENSE)
+
+To update, copy the upstream skills/rust-{best-practices,port,review}
+directories excluding evals/, refresh BeautifulRust.LICENSE from LICENSE,
+and record the new revision here. Review changes before committing.
