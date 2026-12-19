@@ -6,6 +6,9 @@ Usage: busygo [rust | note] [command]
   shell [command ...]   Open Zsh or run a command in the container
   rust                  Start the Rust IDE and open Zsh
   note                  Start Notes and open Zsh in /notes
+  config                Show effective paths without reading secrets
+  config init           Set up your projects directory
+  config edit           Open the settings file in your editor
 
   status                Show the container image and status
   stop | restart        Stop or restart the container

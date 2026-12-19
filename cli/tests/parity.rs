@@ -14,7 +14,8 @@ fn check(program: &str, args: &[&str]) {
 #[test]
 fn version_needs_neither_docker_nor_home() {
     let output = Command::new(env!("CARGO_BIN_EXE_busygo"))
-        .env_clear()
+        .env_remove("HOME")
+        .env("PATH", "")
         .arg("--version")
         .output()
         .expect("run busygo --version");
@@ -23,7 +24,7 @@ fn version_needs_neither_docker_nor_home() {
         output.stdout,
         concat!("busygo ", env!("CARGO_PKG_VERSION"), "\n").as_bytes()
     );
-    assert!(output.stderr.is_empty());
+    assert_eq!(output.stderr, b"");
 }
 
 #[test]

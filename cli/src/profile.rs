@@ -1,16 +1,16 @@
-use std::collections::HashMap;
 use std::env;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, IsTerminal, Write};
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Result, bail, ensure};
 
 use crate::args::Profile;
+use crate::config::Config;
 
 pub(crate) const REPO: &str = "ghcr.io/busymoood/docker-ide";
 
@@ -68,72 +68,27 @@ pub(crate) struct Settings {
 }
 
 impl Settings {
-    pub(crate) fn load(home: &Path, profile: Profile) -> Result<Self> {
-        let file = home.join(".config/devbox/config");
-        let mut values = HashMap::new();
-        if file.is_file() {
-            let bytes = fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
-            for line in bytes.split(|&b| b == b'\n') {
-                if let Some(i) = line.iter().position(|&b| b == b'=')
-                    && i + 1 < line.len()
-                {
-                    values
-                        .entry(OsString::from_vec(line[..i].to_vec()))
-                        .or_insert_with(|| OsString::from_vec(line[i + 1..].to_vec()));
-                }
-            }
-        }
-        let get = |key: &str| {
-            env::var_os(key)
-                .filter(|s| !s.is_empty())
-                .or_else(|| values.get(OsStr::new(key)).cloned())
-                .map(PathBuf::from)
-        };
-        let mac = cfg!(target_os = "macos");
-        let standard = || {
-            get("DEVBOX_WORKSPACE").unwrap_or_else(|| {
-                if mac {
-                    home.join("devbox/workspaces")
-                } else {
-                    "/opt/devbox/workspaces".into()
-                }
-            })
-        };
+    pub(crate) fn load(config: &Config<'_>, profile: Profile) -> Result<Self> {
+        let standard = || config.workspace();
         let workspace = match profile {
             Profile::Ide => standard(),
             Profile::Rust => {
-                let path = get("DEVBOX_RUST_WORKSPACE").unwrap_or_else(standard);
+                let path = config.get("DEVBOX_RUST_WORKSPACE").unwrap_or_else(standard);
                 ensure!(
                     path.is_absolute(),
                     "DEVBOX_RUST_WORKSPACE must be an absolute path."
                 );
                 path
             }
-            Profile::Note => get("DEVBOX_NOTES_WORKSPACE").unwrap_or_default(),
+            Profile::Note => config.get("DEVBOX_NOTES_WORKSPACE").unwrap_or_default(),
         };
-        let share = get("DEVBOX_HOST_HOME").unwrap_or_else(|| {
-            if mac {
-                home.join("devbox/host-share")
-            } else {
-                "/home/ubuntu".into()
-            }
-        });
-        let env_file = get("DEVBOX_ENV_FILE");
-        let optional_env = mac && env_file.is_none();
-        let env_file = env_file.unwrap_or_else(|| {
-            home.join(if mac {
-                ".config/devbox/.ai.env"
-            } else {
-                "Projects/.ai.env"
-            })
-        });
         Ok(Self {
             profile,
-            file,
+            file: config.file.clone(),
             workspace,
-            share,
-            env_file,
-            optional_env,
+            share: config.share(),
+            env_file: config.env_file(),
+            optional_env: cfg!(target_os = "macos") && config.get("DEVBOX_ENV_FILE").is_none(),
         })
     }
 

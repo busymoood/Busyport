@@ -1,4 +1,5 @@
 mod args;
+mod config;
 mod docker;
 mod profile;
 mod replace;
@@ -12,6 +13,7 @@ use std::process::{ExitCode, Stdio};
 
 use anyhow::{Context, Result, bail, ensure};
 use args::Action;
+use config::Config;
 use docker::{create_and_start, docker, query, shell};
 use profile::Settings;
 
@@ -52,12 +54,30 @@ fn run() -> Result<()> {
         let _guard = lock(home)?;
         return uninstall::uninstall(profile, all, purge);
     }
-    let settings = Settings::load(home, profile)?;
     let guard = action.mutates().then(|| lock(home)).transpose()?;
+    let config = Config::load(home)?;
+    match action {
+        Action::Config => return config.show(),
+        Action::Init => return config.init(),
+        Action::Edit => return config.edit(),
+        _ => {}
+    }
+    let mut settings = Settings::load(&config, profile)?;
     let name = profile.name();
     let filter = format!("name=^/{name}$");
     let id = query(&["container", "ls", "-aq", "--filter", &filter])
         .context("cannot query Docker; check that Docker is installed and running")?;
+    if id.is_empty()
+        && profile != args::Profile::Note
+        && matches!(
+            action,
+            Action::Start | Action::Connect | Action::Update | Action::Switch(_)
+        )
+        && config.needs_setup()
+    {
+        config.setup(profile)?;
+        settings = Settings::load(&Config::load(home)?, profile)?;
+    }
     match action {
         Action::Status if id.is_empty() => println!("No {name} container found."),
         Action::Status => docker::run(&mut docker(&[
