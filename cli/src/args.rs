@@ -1,35 +1,80 @@
+//! Command-line parsing for BusyGo.
+//!
+//! Parsing is intentionally small and dependency-free. The parser recognizes
+//! an optional profile prefix (`rust` or `note`), a command and command-specific
+//! arguments. It only validates syntax; filesystem and Docker checks happen in
+//! [`crate::run`] and the profile modules.
+//!
+//! ```text
+//! busygo [rust | note] [command] [arguments...]
+//! ```
+
 use std::ffi::OsString;
 
 use anyhow::{Result, bail, ensure};
 
+/// One of BusyGo's three Docker environments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Profile {
+    /// The standard development IDE, managed by `busygo` and `busygo start`.
     Ide,
+    /// The Rust development IDE, managed with the `busygo rust` prefix.
     Rust,
+    /// The Notes workspace, managed with the `busygo note` prefix.
     Note,
 }
 
+/// A parsed BusyGo command and its arguments.
 #[derive(Debug, Eq, PartialEq)]
 pub(crate) enum Action {
+    /// Print the short usage text (`help`, `--help` or `-h`).
     Help,
+    /// Print the CLI version (`--version` or `-V`).
     Version,
+    /// Show effective configuration paths (`config`).
     Config,
+    /// Initialize missing configuration without starting Docker (`config init`).
     Init,
+    /// Open the configuration file in the user's editor (`config edit`).
     Edit,
+    /// Show the profile's Docker container table or absence.
     Status,
+    /// Start an existing container or create it from the profile image.
     Start,
+    /// `busygo rust` / `busygo note`: start the profile and open Zsh.
     Connect,
+    /// Stop the profile's existing container.
     Stop,
+    /// Restart the profile's existing container with its current settings.
     Restart,
+    /// Open a shell or run a command inside the existing container.
+    ///
+    /// The vector contains the optional command and its arguments; an empty
+    /// vector means "start the default Zsh shell".
     Shell(Vec<OsString>),
+    /// Pass all arguments verbatim to `docker logs` for the container.
     Logs(Vec<OsString>),
+    /// Pull the current image and replace the container if it changed.
     Update,
+    /// Recreate the container with the current image and settings.
     Recreate,
+    /// Pull a standard-IDE image tag and replace it (`switch TAG`).
     Switch(String),
-    Uninstall { all: bool, purge: bool },
+    /// Remove one or all profiles; `purge` also removes named volumes.
+    Uninstall {
+        /// Select all three profiles (IDE-only option in the CLI).
+        all: bool,
+        /// Also select the profile's named volumes for deletion.
+        purge: bool,
+    },
 }
 
 impl Action {
+    /// Returns whether the action may change Docker resources or local setup.
+    ///
+    /// This is used by [`crate::run`] to decide whether to acquire the shared
+    /// mutation lock. Read-only commands and commands that connect to an
+    /// existing container run without holding the lock.
     pub(crate) fn mutates(&self) -> bool {
         !matches!(
             self,
@@ -43,6 +88,12 @@ impl Action {
     }
 }
 
+/// Validates an image tag before passing it to Docker as a tag component.
+///
+/// A valid tag contains 1 to 128 characters, starts with an ASCII letter,
+/// digit or underscore, and continues with ASCII letters, digits, `_`, `.` or
+/// `-`. Rejecting slashes and whitespace keeps `switch TAG` limited to a tag
+/// name rather than an arbitrary image reference.
 fn valid_tag(tag: &str) -> bool {
     (1..=128).contains(&tag.len())
         && tag.bytes().enumerate().all(|(i, b)| {
@@ -50,6 +101,23 @@ fn valid_tag(tag: &str) -> bool {
         })
 }
 
+/// Parses command-line arguments for one profile and action.
+///
+/// `program` is the executable name shown in usage errors. `args` contains
+/// only the arguments after the executable name. A leading `rust` or `note`
+/// selects a non-default profile; without a following command, that profile
+/// maps to [`Action::Connect`] so the shortcut starts the container and opens
+/// Zsh. With no arguments at all, the default action is IDE startup.
+///
+/// The parser rejects missing or extra arguments for `switch` and scalar
+/// commands, rejects `--all` outside the default IDE profile, and rejects
+/// image tags that belong to the Rust or Notes images on the default profile.
+///
+/// # Errors
+///
+/// Returns a user-facing error when a command is unknown, an option is
+/// invalid, an unsupported combination is requested, or an image tag is not a
+/// valid Docker tag.
 pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, Action)> {
     let profile = match args.first().and_then(|a| a.to_str()) {
         Some("rust") => Profile::Rust,
@@ -134,6 +202,7 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
 mod tests {
     use super::{Action, Profile, parse, valid_tag};
 
+    /// Checks the Docker tag length and character rules.
     #[test]
     fn tags_follow_docker_boundaries() {
         assert!(valid_tag(&"a".repeat(128)));
@@ -144,6 +213,7 @@ mod tests {
         }
     }
 
+    /// Checks that profile shortcuts open Zsh while `start` stays in background.
     #[test]
     fn profile_shortcut_differs_from_explicit_start() {
         assert_eq!(

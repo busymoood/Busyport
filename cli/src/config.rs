@@ -1,3 +1,12 @@
+//! Configuration loading, defaults and first-run setup for BusyGo.
+//!
+//! BusyGo keeps persistent settings in `~/.config/devbox/config`, a plain
+//! `KEY=value` file (one literal absolute Unix path per line, no shell
+//! expansion). Values exported in the environment take precedence over the
+//! file. When a key is missing, platform-aware defaults fill the gap. The
+//! configuration file may contain paths only; secret values live in the
+//! separate environment file returned by [`Config::env_file`].
+
 use std::collections::HashMap;
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -11,17 +20,40 @@ use std::process::Command;
 use crate::args::Profile;
 use anyhow::{Context, Result, ensure};
 
+/// Configuration key for the standard IDE projects directory.
 const WORKSPACE: &str = "DEVBOX_WORKSPACE";
+/// Configuration key for the host directory mounted read-write at `/host-home`.
 const SHARE: &str = "DEVBOX_HOST_HOME";
+/// Configuration key for the optional Docker `--env-file` used by IDE profiles.
 const ENV_FILE: &str = "DEVBOX_ENV_FILE";
 
+/// Loaded BusyGo settings with environment overrides and path defaults.
+///
+/// The struct borrows `home` from the caller and keeps the parsed configuration
+/// values in memory. Methods that change files require the mutation lock to be
+/// held by the caller (for example `main::run` obtains it before invoking
+/// [`Config::init`] or [`Config::setup`]).
 pub(crate) struct Config<'a> {
+    /// User's home directory, used for defaults and the relative `~` expansion.
     home: &'a Path,
+    /// Absolute path of the `KEY=value` configuration file.
     pub(crate) file: PathBuf,
+    /// First nonempty value for each key found in the configuration file.
     values: HashMap<OsString, PathBuf>,
 }
 
 impl<'a> Config<'a> {
+    /// Reads the configuration file from `home/.config/devbox/config`.
+    ///
+    /// Missing files are valid and produce an empty configuration. Blank lines,
+    /// comments without `=`, and keys with an empty value are ignored. For
+    /// duplicate keys, only the first value is retained. The file is read as
+    /// bytes so existing Unix paths with non-UTF-8 names remain usable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path exists but is not a file, or if reading it
+    /// fails.
     pub(crate) fn load(home: &'a Path) -> Result<Self> {
         let file = home.join(".config/devbox/config");
         let mut values = HashMap::new();
@@ -41,6 +73,11 @@ impl<'a> Config<'a> {
         Ok(Self { home, file, values })
     }
 
+    /// Returns the effective value for `key`, if any.
+    ///
+    /// A nonempty environment variable wins over the configuration file. An
+    /// empty environment variable is treated as unset so scripts can clear a
+    /// value without editing the file.
     pub(crate) fn get(&self, key: &str) -> Option<PathBuf> {
         env::var_os(key)
             .filter(|s| !s.is_empty())
@@ -48,15 +85,29 @@ impl<'a> Config<'a> {
             .or_else(|| self.values.get(OsStr::new(key)).cloned())
     }
 
+    /// Returns whether first-run setup has not saved a workspace yet.
+    ///
+    /// A workspace supplied only through the environment is intentionally not
+    /// considered saved; it remains temporary until `config init` or setup
+    /// writes the configuration file.
     pub(crate) fn needs_setup(&self) -> bool {
         !self.values.contains_key(OsStr::new(WORKSPACE))
     }
 
+    /// Returns the effective projects directory.
+    ///
+    /// The default is `~/devbox/workspaces`. Existing Linux configurations
+    /// that already have a workspace keep this same default for missing keys.
     pub(crate) fn workspace(&self) -> PathBuf {
         self.get(WORKSPACE)
             .unwrap_or_else(|| self.home.join("devbox/workspaces"))
     }
 
+    /// Returns the effective host directory mounted at `/host-home`.
+    ///
+    /// New installations use `~/devbox/host-share`. On Linux, an existing
+    /// configuration without `DEVBOX_HOST_HOME` keeps the v1 fallback
+    /// `/home/ubuntu` so upgrades do not silently change its mount.
     pub(crate) fn share(&self) -> PathBuf {
         self.get(SHARE).unwrap_or_else(|| {
             if cfg!(target_os = "linux") && !self.needs_setup() {
@@ -67,6 +118,12 @@ impl<'a> Config<'a> {
         })
     }
 
+    /// Returns the effective environment file passed to Docker as `--env-file`.
+    ///
+    /// New installations use `~/.config/devbox/.ai.env`. On Linux, an existing
+    /// configuration without `DEVBOX_ENV_FILE` keeps the v1 compatibility
+    /// fallback `~/Projects/.ai.env`. The file itself is never printed by
+    /// `config`; only its path is shown.
     pub(crate) fn env_file(&self) -> PathBuf {
         self.get(ENV_FILE).unwrap_or_else(|| {
             self.home
@@ -78,6 +135,15 @@ impl<'a> Config<'a> {
         })
     }
 
+    /// Prints the configuration file location and effective paths.
+    ///
+    /// Environment overrides are reflected in the shown values. Optional Rust
+    /// and Notes workspaces are printed only when configured. Secret file
+    /// contents are never read or displayed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if writing to stdout fails.
     pub(crate) fn show(&self) -> Result<()> {
         let mut out = io::stdout().lock();
         writeln!(out, "Configuration: {}", self.file.display())?;
@@ -96,6 +162,19 @@ impl<'a> Config<'a> {
         Ok(())
     }
 
+    /// Implements `busygo config init`.
+    ///
+    /// If the file has no workspace yet, this prompts when a terminal is
+    /// attached and `DEVBOX_WORKSPACE` is not exported, prepares directories
+    /// and the environment file, and saves the missing keys. If a workspace
+    /// already exists, the file is left untouched.
+    /// The caller must hold the shared mutation lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if prompting is cancelled, path validation fails, a
+    /// directory or file cannot be created, or the configuration cannot be
+    /// saved.
     pub(crate) fn init(&self) -> Result<()> {
         if self.needs_setup() {
             let workspace = self.prepare(self.workspace(), self.get(WORKSPACE).is_none())?;
@@ -107,6 +186,18 @@ impl<'a> Config<'a> {
         Ok(())
     }
 
+    /// Implements `busygo config edit`.
+    ///
+    /// Opens the configuration file using the first nonempty value among
+    /// `VISUAL` and `EDITOR`, falling back to `vi`. If the chosen value names
+    /// an existing file it is executed directly; otherwise it is split on
+    /// whitespace into a program and arguments so values such as `code --wait`
+    /// work. Editing this file never exposes the separate `.ai.env` secrets.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if no configuration file exists yet, the editor name
+    /// is invalid, the editor cannot be launched, or it exits unsuccessfully.
     pub(crate) fn edit(&self) -> Result<()> {
         ensure!(self.file.is_file(), "run busygo config init first.");
         let editor = ["VISUAL", "EDITOR"]
@@ -133,7 +224,21 @@ impl<'a> Config<'a> {
         Ok(())
     }
 
-    // Called with the mutation lock held. Environment-only launches stay temporary.
+    /// Runs first-launch preparation before a container is created.
+    ///
+    /// If a workspace is already configured (the Rust profile first checks
+    /// `DEVBOX_RUST_WORKSPACE`, then the shared workspace), only host folders
+    /// and the environment file are prepared; the saved file is not rewritten.
+    /// Otherwise BusyGo prompts for a projects directory when stdin is a
+    /// terminal and stores the resulting paths in the configuration file.
+    /// Launching with only an environment variable leaves it temporary because
+    /// this method returns before saving in that case.
+    ///
+    /// The caller must hold the shared mutation lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if prompting is cancelled or preparation/saving fails.
     pub(crate) fn setup(&self, profile: Profile) -> Result<()> {
         let configured = if profile == Profile::Rust {
             self.get("DEVBOX_RUST_WORKSPACE")
@@ -149,6 +254,24 @@ impl<'a> Config<'a> {
         self.save_workspace(workspace)
     }
 
+    /// Prompts if requested, validates paths and creates host prerequisites.
+    ///
+    /// The workspace prompt is shown only with `prompt == true` and a terminal
+    /// on stdin. An empty answer accepts the default. A leading `~` expands
+    /// against `home`; other relative input is resolved from the current
+    /// directory, while absolute paths are kept as-is. Colons and line breaks
+    /// are rejected because these paths are passed through Docker's
+    /// `KEY=value`-compatible mount arguments and the config file.
+    ///
+    /// The environment file is created empty with mode `0600` only when it is
+    /// not configured and does not already exist. Existing files are never
+    /// truncated. Workspace and share directories are created recursively with
+    /// mode `0700` if missing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for cancelled input, relative/invalid paths, unreadable
+    /// environment files, or filesystem creation failures.
     fn prepare(&self, mut workspace: PathBuf, prompt: bool) -> Result<PathBuf> {
         if prompt && io::stdin().is_terminal() {
             eprint!("Projects directory [~/devbox/workspaces]: ");
@@ -210,6 +333,15 @@ impl<'a> Config<'a> {
         Ok(workspace)
     }
 
+    /// Appends missing persistent keys to the configuration file.
+    ///
+    /// Existing keys are never replaced. A blank line separates new entries
+    /// from existing content. The file is created with mode `0600` if needed.
+    /// The caller must hold the shared mutation lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the file cannot be opened or written.
     fn save_workspace(&self, workspace: PathBuf) -> Result<()> {
         let mut data = Vec::new();
         if self.file.try_exists()? {
