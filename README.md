@@ -6,20 +6,21 @@
 
 ## Install
 
-Start Docker on **macOS (Apple Silicon)** or **Linux (AMD64 or ARM64)**.
-BusyGo is the command you run on the host. You don't need Rust.
+Start Docker on **macOS (Apple Silicon)** or **Linux (AMD64 or ARM64)**,
+including 64-bit Raspberry Pi OS and WSL 2. BusyGo is the command you run on
+the host. You don't need Rust.
 
-1. Download BusyGo from [Releases](https://github.com/busymoood/Busyport/releases):
-   macOS Apple Silicon, Linux AMD64 or Linux ARM64. Get `SHA256SUMS` too.
-   Testing an unreleased build? Use the [preview artifacts](docs/installation.md#preview-builds).
-2. [Verify and extract the archive](docs/installation.md#verify-and-try-it).
-3. From the extracted directory, run:
+Install the latest release:
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-install -m 755 ./busygo "$HOME/.local/bin/busygo"
-export PATH="$HOME/.local/bin:$PATH"
+curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh
 ```
+
+The installer verifies the download and puts `busygo` in `~/.local/bin`.
+If that directory is not in your `PATH`, it prints the line to add. To inspect
+the script or install an archive manually, see the
+[installation guide](docs/installation.md). Testing an unreleased build?
+Use the [preview artifacts](docs/installation.md#preview-builds).
 
 Already using BusyGo? [Keep your existing setup](docs/installation.md#coming-from-v1).
 
