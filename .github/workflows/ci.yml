@@ -20,6 +20,8 @@ jobs:
           tool: cargo-audit
       - run: cargo audit
         working-directory: cli
+      - name: Lint shell scripts
+        run: shellcheck install.sh tests/busygo/*.sh
 
   check:
     strategy:
@@ -58,6 +60,24 @@ jobs:
           test -d "$test_home/devbox/workspaces"
           test -f "$test_home/.config/devbox/.ai.env"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
+          echo "target=$target" >> "$GITHUB_OUTPUT"
+      - name: Test install.sh with the packaged archive
+        env:
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+          TARGET: ${{ steps.package.outputs.target }}
+        run: |
+          release="$RUNNER_TEMP/release-$TARGET"
+          mkdir -p "$release"
+          cp "$ARCHIVE" "$release/"
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd "$release" && sha256sum "$ARCHIVE" > SHA256SUMS)
+          else
+            (cd "$release" && shasum -a 256 "$ARCHIVE" > SHA256SUMS)
+          fi
+          BUSYGO_RELEASE_BASE="file://$release" BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" \
+            sh install.sh
+          expected="busygo $(awk -F'"' '/^version =/ { print $2; exit }' cli/Cargo.toml)"
+          test "$("$RUNNER_TEMP/installed-bin/busygo" --version)" = "$expected"
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.package.outputs.archive }}
