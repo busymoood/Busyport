@@ -31,8 +31,49 @@ jobs:
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           cargo +stable fmt --check
           cargo +stable clippy --locked --all-targets --all-features -- -D warnings
-          cargo +stable test --locked
-          cargo +stable build --locked
+          cargo +stable test --locked --release
+          cargo +stable build --locked --release
+      - name: Package the native executable
+        id: package
+        run: |
+          case "$(uname -s)-$(uname -m)" in
+            Darwin-arm64) target=macos-arm64 ;;
+            Linux-x86_64) target=linux-amd64 ;;
+            Linux-aarch64) target=linux-arm64 ;;
+            *) echo "Unsupported runner architecture" >&2; exit 1 ;;
+          esac
+          archive="busygo-$target.tar.gz"
+          tar -czf "$archive" -C cli/target/release busygo-rs
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/busygo-rs" help
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.package.outputs.archive }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
+  checksums:
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: busygo-*.tar.gz
+          merge-multiple: true
+          skip-decompress: true
+      - name: Generate SHA-256 manifest
+        run: |
+          sha256sum busygo-{linux-amd64,linux-arm64,macos-arm64}.tar.gz > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          path: SHA256SUMS
+          archive: false
+          if-no-files-found: error
+          retention-days: 30
+
   msrv:
     runs-on: ubuntu-24.04
     steps:
@@ -42,7 +83,7 @@ jobs:
 
   docker:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: [check, msrv]
+    needs: [checksums, msrv]
     strategy:
       fail-fast: false
       matrix:
@@ -52,11 +93,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - name: Select candidate
+      - uses: actions/download-artifact@v8
+        if: matrix.cli == 'rust'
+        with:
+          name: busygo-linux-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}.tar.gz
+          skip-decompress: true
+      - uses: actions/download-artifact@v8
+        if: matrix.cli == 'rust'
+        with:
+          name: SHA256SUMS
+          skip-decompress: true
+      - name: Verify and extract the published candidate
         if: matrix.cli == 'rust'
         run: |
-          cargo build --locked --manifest-path cli/Cargo.toml
-          echo "BUSYGO_BIN=$GITHUB_WORKSPACE/cli/target/debug/busygo-rs" >> "$GITHUB_ENV"
+          sha256sum --check --ignore-missing SHA256SUMS
+          tar -xzf busygo-linux-*.tar.gz -C "$RUNNER_TEMP"
+          echo "BUSYGO_BIN=$RUNNER_TEMP/busygo-rs" >> "$GITHUB_ENV"
       - name: Load Busyport v1.4.0 images on the disposable runner
         run: |
           repo=ghcr.io/busymoood/docker-ide

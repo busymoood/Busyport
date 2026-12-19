@@ -7,6 +7,25 @@ Build the candidate with `cargo build --locked --manifest-path cli/Cargo.toml`.
 volumes as Bash. It is **not a sandbox**. Update old Bash copies before trying
 the candidate. To switch back, invoke the updated Bash script.
 
+## Download a development build
+
+Sign in to GitHub and open a successful **BusyGo CLI** run. Under **Artifacts**,
+download `SHA256SUMS` and one archive from the same run. Choose `macos-arm64`
+for Apple Silicon, `linux-amd64` for x86-64 Linux or WSL 2, or `linux-arm64`
+for ARM64 Linux. The files are retained for 30 days. These are development
+builds, independent of the Bash installer.
+
+For example, in a directory containing the two downloaded files on macOS:
+
+```sh
+grep '  busygo-macos-arm64\.tar\.gz$' SHA256SUMS | shasum -a 256 -c - &&
+  tar -xzf busygo-macos-arm64.tar.gz &&
+  ./busygo-rs help
+```
+
+On Linux, use the matching archive name and `sha256sum --check --ignore-missing
+SHA256SUMS`. Only extract the archive after a successful check.
+
 ## Mapping
 
 | Bash behavior | Rust | Shared checks |
@@ -51,8 +70,8 @@ From `cli/`, run `cargo fmt --check`, `cargo clippy --locked --all-targets
 See [the test instructions](../tests/busygo/README.md) for the Bash reference.
 
 Local Linux ARM64 checks passed with Rust 1.89.0 and 1.100.0. Line coverage
-on 1.100.0 was 90.50% with simulated Docker. The SSH test for macOS was
-skipped. GitHub Actions, real Docker integration on isolated runners, native
-macOS Apple Silicon and WSL 2 validation are still pending. Before changing
+on 1.100.0 was 90.50% with simulated Docker. GitHub Actions passed the
+contract on macOS ARM64 and real Docker integration on Linux AMD64 and ARM64.
+Docker Desktop on macOS and WSL 2 validation are still pending. Before changing
 the installer, also verify artifact checksums, failed upgrades and rollback
 on each supported platform.
