@@ -214,14 +214,20 @@ open_shell() {
 }
 
 lock_changes() {
+  local dir="$HOME/.config/devbox" previous_umask
   command -v flock >/dev/null || error 'flock is required (util-linux on Linux; brew install flock on macOS).'
-  exec 9<"${BASH_SOURCE[0]}"
+  # Keep the inode stable across installations and atomic executable updates.
+  previous_umask=$(umask)
+  umask 077
+  mkdir -p "$dir"
+  exec 9>>"$dir/busygo.lock"
+  umask "$previous_umask"
   flock -n 9 || error 'another command is already running.'
 }
 
 # Collect the full plan before prompting or stopping any container.
 plan_uninstall() {
-  local name=$1 image="$repository:$2" id info image_id= local_id volume
+  local name=$1 image="$repository:$2" id info image_id='' local_id volume
   shift 2
   id=$(docker container ls -aq --no-trunc --filter "name=^/${name}$")
   if [[ -n $id ]]; then
@@ -253,7 +259,7 @@ plan_uninstall() {
 }
 
 uninstall() {
-  local all=false purge=false option existing_volumes= reply= id running i image users volume failed=0
+  local all=false purge=false option existing_volumes='' reply='' id running i image users volume failed=0
   local containers=() images=() image_ids=() volumes=()
   for option in "$@"; do
     case "$option" in
@@ -276,10 +282,10 @@ uninstall() {
   echo 'Host files are preserved. Unsaved work and container-only changes will be lost.'
   if [[ $purge == true ]]; then
     printf 'Permanently delete the listed resources, including volume data? Type PURGE: '
-    read -r reply && [[ $reply == PURGE ]] || { echo 'Cancelled.'; return 0; }
+    if ! read -r reply || [[ $reply != PURGE ]]; then echo 'Cancelled.'; return 0; fi
   else
     printf 'Keep persistent volumes and uninstall? [y/N] '
-    read -r reply && [[ $reply == [yY] || $reply == yes ]] || { echo 'Cancelled.'; return 0; }
+    if ! read -r reply || [[ $reply != [yY] && $reply != yes ]]; then echo 'Cancelled.'; return 0; fi
   fi
 
   for id in ${containers[@]+"${containers[@]}"}; do
@@ -388,7 +394,6 @@ ssh_options=()
 
 case "$command" in
   start|stop|restart|update|switch|recreate)
-    # Allow only one command from this copy of the script to make changes at a time.
     lock_changes
     ;;
 esac
