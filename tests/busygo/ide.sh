@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Only for disposable GitHub-hosted Docker runners.
+# Set BUSYGO_BIN to a compiled Linux busygo executable.
 set -euo pipefail
 trap 'echo "::error file=tests/busygo/ide.sh,line=$LINENO::IDE check failed (exit $?)"' ERR
 [[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
