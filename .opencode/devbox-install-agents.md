@@ -19,7 +19,7 @@ by declaring it in `.opencode/opencode.jsonc`:
 }
 ```
 
-> Image source of truth: [`busymoood/dotfiles-docker`](https://github.com/busymoood/dotfiles-docker) repository, published as `ghcr.io/busymoood/docker-ide` (full README: SSH chains, Raspberry, VPS, WSL2).
+> Image source of truth: [`busymoood/Busyport`](https://github.com/busymoood/Busyport) repository, published as `ghcr.io/busymoood/docker-ide` (full README: SSH chains, Raspberry, VPS, WSL2).
 
 ---
 
@@ -30,7 +30,7 @@ Set up, in the current repository, a **dev container** based on the multi-arch
 LazyGit · ripgrep · fd · fzf · OpenCode · jq · build-essential · openssh-client.
 
 Personal configs (zsh, tmux, NeoVim/LazyVim) are **baked into the image**
-(`zshrc/` and `neovim/` from the image repository, copied into `/opt/devbox-config`
+(`configs/zsh/` and `configs/neovim/` from the image repository, copied into `/opt/devbox-config`
 then linked into `$HOME`). The `onstart` bootstrap no longer clones anything: it
 prepares the state volume, checks the SSH agent and sets the git editor. **No
 private key ever lives in the container** — everything goes through the SSH agent
@@ -102,7 +102,7 @@ Points to watch:
   volume simultaneously (LazyVim/Mason locks).
 - **NeoVim config**: already in the image (`/opt/devbox-config/nvim` →
   `~/.config/nvim`). Do not hand-write config inside the container: edit
-  `neovim/` in the image repository and rebuild the image. Plugins, on the other
+  `configs/neovim/` in the image repository and rebuild the image. Plugins, on the other
   hand, are installed on first launch into the `devbox-home` volume.
 - **SSH agent**: the label's `postStartCommand` runs `devbox-agent-relay start`,
   which handles a direct mount (`/ssh-agent`), the TCP relay (Docker Desktop)
@@ -199,7 +199,7 @@ Leave the session with `docker exec -it <container> zsh -l` (zsh is the default 
   devcontainer up --workspace-folder .
   docker exec -it <container> zsh
   ```
-- Update reminder: `docker pull ghcr.io/busymoood/docker-ide:latest` (or a pinned digest). Configs **and** the devcontainer wiring are in the image: to change them, edit `zshrc/`, `neovim/` or the `devcontainer.metadata` label, push to `main` (CI rebuilds), then pull the image and **Rebuild Container** on each machine.
+- Update reminder: `docker pull ghcr.io/busymoood/docker-ide:latest` (or a pinned digest). Configs **and** the devcontainer wiring are in the image: to change them, edit `configs/zsh/`, `configs/neovim/` or the `devcontainer.metadata` label, build/update `docker/Dockerfile`, then let a maintainer publish the updated image and **Rebuild Container** on each machine.
 
 ---
 

@@ -1,12 +1,20 @@
 # Install BusyGo 2
 
-BusyGo 2 is in development. Until the first stable release, use the
-[development builds](../cli/PORTING.md#download-a-development-build).
-The v1 installer still installs Bash.
+BusyGo 2 is in preview. Sign in to GitHub and open a successful
+[Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml?query=branch%3Afeat%2Fbusygo-rust).
+Scroll to **Artifacts**. Downloads expire after 30 days.
+
+## Coming from v1?
+
+The Bash launcher and the `curl | bash` installer have been retired.
+Remove calls to `script/install.sh` and `script/busygo.sh` from your setup.
+Keep `~/.config/devbox` and your Docker volumes. Do not uninstall or purge.
+`busygo` replaces both the v1 command and the earlier `busygo-rs` preview.
+Avoid running an old launcher while the new one is modifying containers.
 
 ## Choose an archive
 
-Run `uname -sm` in the terminal where you run Docker. On Windows, use WSL 2.
+Run `uname -sm` in the terminal where you run Docker. WSL 2 validation is pending.
 Download the archive and `SHA256SUMS` from the **same build**. Once v2 ships,
 both will be available from [Releases](https://github.com/busymoood/Busyport/releases).
 
@@ -65,3 +73,9 @@ Save your work before `busygo recreate`: files outside mounted paths are lost.
 
 The IDE and Rust profiles can control the host Docker daemon through its
 socket. Only run trusted code in those containers.
+
+## Remove BusyGo
+
+`busygo uninstall` removes the IDE container and its unused image after
+confirmation. See [cleanup options](commands.md#cleanup) for other profiles.
+To remove only the executable installed above, delete `~/.local/bin/busygo`.

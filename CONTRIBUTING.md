@@ -1,0 +1,113 @@
+# Contributing to Busyport
+
+Busyport builds the multi-architecture images `ghcr.io/busymoood/docker-ide`
+(`ide`/`latest`, `rust`, `notes`) and the `busygo` host CLI in `cli/`.
+The repository is a Rust project with Docker image definitions, editor configs
+and a static site.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `cli/` | Rust BusyGo CLI, locked dependencies and regression tests |
+| `docker/` | `Dockerfile`, image entrypoints and small build/setup utilities |
+| `configs/` | Neovim (IDE and Notes), Lazygit, Zsh and tmux configuration |
+| `ai/` | AIChat configuration/roles and BusyPort AI action runner |
+| `tests/` | Simulated CLI tests and image integration tests |
+| `docs/` | User guides and architecture notes |
+| `site/` | Static landing page and GitHub Pages assets |
+| `.github/workflows/` | CI, tagged release pipeline and Pages deployment |
+
+## Work on a change
+
+Use a development branch. French or English discussion is fine; keep commits
+in English with Conventional Commit prefixes (`feat(cli): ...`,
+`fix(docker): ...`, `docs: ...`). Keep moves separate from behavior changes.
+
+Open the development container on the host, or use a Linux/macOS environment
+with Rust 1.89 or newer, Python 3 and Docker when testing images:
+
+```sh
+bash .devcontainer/up.sh --remove-existing-container
+devcontainer exec --workspace-folder . zsh
+```
+
+The CLI lives in `cli/`. Dependencies are locked; update `Cargo.lock` when
+changing `Cargo.toml` and commit both files.
+
+## Checks
+
+Run these before sending a change:
+
+```sh
+cargo fmt --manifest-path cli/Cargo.toml --check
+cargo clippy --locked --manifest-path cli/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --locked --manifest-path cli/Cargo.toml
+python3 -B -m unittest discover -s ai/actions/tests
+shellcheck tests/busygo/*.sh
+```
+
+`cargo test` runs the Rust unit tests and the integration tests in
+`cli/tests/regression.rs`. Those call `tests/busygo/test_contract.py` and
+`tests/busygo/test-busygo-uninstall.sh` with the compiled binary and a fake
+Docker executable. They never invoke a real Docker daemon. ShellCheck and
+Python are the only extra tools needed for those checks; CI also runs
+`cargo audit` and checks the minimum supported Rust version (1.89.0).
+
+To probe a built binary directly with the contract suite, run
+`cargo build --locked --manifest-path cli/Cargo.toml` first, then:
+
+```sh
+python3 -B tests/busygo/test_contract.py
+python3 -B tests/busygo/test_contract.py Contract.test_init_edit_and_show_without_docker
+```
+
+`BUSYGO_BIN` can point at another built executable; Release builds default to
+`cli/target/release/busygo` when built in release mode.
+
+## Image tests
+
+Builds and real-container checks run on disposable GitHub-hosted runners in
+`.github/workflows/ci.yml`, on native Linux AMD64 and ARM64. Do not run them
+against Docker resources you care about: `tests/busygo/ide.sh` and the note and
+rust test scripts create and remove the standard `devbox` containers/volumes.
+The IDE script only runs when `RUNNER_ENVIRONMENT=github-hosted`.
+
+To run the same checks on a disposable Linux Docker host, build the local tags
+(`ghcr.io/busymoood/docker-ide:latest`, `:notes`, `:rust`) using
+`docker/Dockerfile` with the repository root as context, build `busygo`, then:
+
+```sh
+export BUSYGO_BIN="$PWD/cli/target/debug/busygo"
+bash tests/busygo/ide.sh
+bash tests/busygo/test-busygo-note.sh
+bash tests/busygo/test-busygo-rust.sh
+```
+
+When the Dockerfile or `configs/` paths change, CI rebuilds all three targets
+from `docker/Dockerfile` with `.` as the build context and verifies their
+`devcontainer.metadata` labels.
+
+## Workflows and releases
+
+- `.github/workflows/ci.yml`: checks on the development branch and `main`,
+  package/checksum artifacts, and the disposable image tests. Artifacts last
+  30 days.
+- `.github/workflows/release.yml`: runs only for tags `v*`. It accepts only a
+  stable `cli/Cargo.toml` version that matches `v<version>` and is already on
+  `main`, reruns CI, publishes images and creates the GitHub release with the
+  three archives and `SHA256SUMS`.
+- `.github/workflows/pages.yml`: deploys `site/` from `main` after changes to
+  `site/`, the logo or `assets`. The site links to the latest GitHub Release;
+  preview downloads are under Actions artifacts.
+
+Never publish a tag, merge, or deploy a site without the maintainer's approval.
+Use `git diff --check` before committing and inspect every commit separately.
+
+## Repository notes
+
+New images keep the existing package name (`ghcr.io/busymoood/docker-ide`)
+for compatibility. BusyGo keeps the `~/.config/devbox/config` format, lock
+file and named volumes so v1 installations can migrate without pruning data.
+See [docs/architecture.md](docs/architecture.md) and
+[docs/migration.md](docs/migration.md) for the design and migration details.

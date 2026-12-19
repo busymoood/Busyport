@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- BusyGo 2 uses one native Rust executable. First launch asks for a projects
+  directory. Use `busygo config` to inspect paths and `busygo config edit`
+  to change them.
+- Native archives and SHA-256 checksums replace the Bash launcher and installer.
+  Follow the [migration guide](docs/installation.md#coming-from-v1) before upgrading.
+- Docker builds now use `docker/Dockerfile` with the repository root as context.
+  The three profiles retain their existing images, mounts and volume names.
+
 ## [1.4.0] - 2026-12-19
 
 ### Added
@@ -81,9 +93,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.1] - 2026-12-06
 
 ### Added
-- [BusyGo](script/README.md), a Docker helper for Linux VPS and 64-bit Raspberry
-  Pi hosts. Download it with `curl` to start, enter, update, and switch devbox
-  image tags while preserving data in mounted directories and volumes.
+- BusyGo, a Docker helper for Linux VPS and 64-bit Raspberry
+  Pi hosts. Start, enter, update, and switch devbox image tags while preserving
+  data in mounted directories and volumes. See [installation](docs/installation.md).
 - Optional `.ai.env` support in this repository's dev container, with an example
   file for AI provider keys and Git identity. Set `GIT_USER_NAME` and
   `GIT_USER_EMAIL` to configure the devbox's global Git identity at startup.
