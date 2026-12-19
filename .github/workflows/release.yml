@@ -242,6 +242,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           pattern: busygo-*.tar.gz
@@ -257,6 +258,7 @@ jobs:
         run: |
           archives=(busygo-{linux-amd64,linux-arm64,macos-arm64}.tar.gz)
           sha256sum "${archives[@]}" | diff -u SHA256SUMS -
-          gh release create "$GITHUB_REF_NAME" "${archives[@]}" SHA256SUMS \
+          test -f install.sh
+          gh release create "$GITHUB_REF_NAME" "${archives[@]}" SHA256SUMS install.sh \
             --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "Busyport $GITHUB_REF_NAME"
