@@ -76,7 +76,7 @@ pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &
             "no {name} container found; run {program} start first."
         );
         ensure!(
-            same_image(id, &image).unwrap_or(false),
+            same_image(id, &image)?,
             "the local tag has changed; run {program} update to deploy the new image."
         );
     } else {
