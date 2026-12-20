@@ -117,6 +117,12 @@ class Contract(unittest.TestCase):
         for args in (["-h"], ["--help"], ["note", "help"], ["rust", "--help"]):
             self.check_cli(args, out=help_text)
 
+    def test_invalid_home_prevents_lock_creation(self):
+        for home in ("", "relative"):
+            self.env["HOME"] = home
+            self.check_cli(["start"], code=1, err="Error: HOME must be an absolute path.\n")
+            self.assertFalse((self.home / home / ".config/devbox/busygo.lock").exists())
+
     def test_bad_arguments_fail_before_docker(self):
         for args, message in (
             (["start", "extra"], "the start command does not accept arguments."),
