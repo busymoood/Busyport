@@ -86,6 +86,7 @@ fn run() -> Result<()> {
     }
     let home = env::var_os("HOME").context("HOME is unset")?;
     let home = Path::new(&home);
+    ensure!(home.is_absolute(), "HOME must be an absolute path.");
     if let Action::Uninstall { all, purge } = action {
         let _guard = lock(home)?;
         return uninstall::uninstall(profile, all, purge);
