@@ -383,6 +383,12 @@ class Contract(unittest.TestCase):
                "Host files are preserved. Unsaved work and container-only changes will be lost.\n"
                "Permanently delete the listed resources, including volume data? Type PURGE: Cancelled.\n")
 
+    def test_recreate_preserves_inspect_failure(self):
+        self.check_cli(["recreate"], [
+            lookup(), inspect("Config.Image", IDE), inspect("Image", "sha256:a"),
+            docker("image", "inspect", "--format", "{{.Id}}", IDE, code=125, err="offline\n"),
+        ], code=125, err="offline\n")
+
     def test_recreate_refuses_changed_tag_before_stopping(self):
         self.check_cli(["recreate"], [
             lookup(), inspect("Config.Image", IDE), inspect("Image", "sha256:a"),
