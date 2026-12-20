@@ -130,6 +130,50 @@ pub(crate) fn query(args: &[&str]) -> Result<String> {
     capture(&mut docker(args))
 }
 
+/// Ask Docker to remove anonymous state only for the expected Busyport layout.
+/// Keep all volumes on legacy, customized or uninspectable containers.
+pub(crate) fn remove_container(id: &str, force: bool) -> Result<()> {
+    let format = concat!(
+        "{{println .Config.Image}}{{range .Mounts}}{{if eq .Type \"volume\"}}",
+        "{{println .Name .Destination}}{{end}}{{end}}"
+    );
+    let layout = query(&["container", "inspect", "--format", format, id]);
+    let mut cmd = docker(&["rm"]);
+    if force {
+        cmd.arg("-f");
+    }
+    if layout.as_deref().is_ok_and(has_managed_volumes) {
+        cmd.arg("-v");
+    }
+    run(cmd.arg(id).stdout(Stdio::null()))
+}
+
+/// `docker rm -v` preserves named volumes but removes every anonymous volume.
+fn has_managed_volumes(layout: &str) -> bool {
+    let mut lines = layout.lines();
+    if !lines
+        .next()
+        .is_some_and(|image| image.starts_with(&format!("{}:", crate::profile::REPO)))
+    {
+        return false;
+    }
+    let mut state = false;
+    for line in lines {
+        let Some((name, path)) = line.split_once(' ') else {
+            return false;
+        };
+        if path == "/home/dev/.local/state/opencode" {
+            state = true;
+        } else if ![Profile::Ide, Profile::Rust]
+            .iter()
+            .any(|p| p.volumes().contains(&(name, path)))
+        {
+            return false;
+        }
+    }
+    state
+}
+
 /// Creates a container and starts it, removing it if the initial start fails.
 ///
 /// `cmd` is the prepared `docker create ...` command (built by
@@ -146,7 +190,7 @@ pub(crate) fn query(args: &[&str]) -> Result<String> {
 pub(crate) fn create_and_start(cmd: &mut Command) -> Result<()> {
     let id = capture(cmd).map_err(normalize_failure)?;
     if let Err(err) = quiet(&["start", &id]) {
-        if quiet(&["rm", "-f", &id]).is_err() {
+        if remove_container(&id, true).is_err() {
             eprintln!("Could not remove container {id}.");
         }
         return Err(normalize_failure(err));

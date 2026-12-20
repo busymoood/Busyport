@@ -136,5 +136,5 @@ fn swap(name: &str, id: &str, create: &mut Command) -> Result<()> {
         eprintln!("The previous container was restored.");
         return Err(err);
     }
-    quiet(&["rm", id])
+    crate::docker::remove_container(id, false)
 }

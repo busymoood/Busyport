@@ -156,7 +156,7 @@ impl Plan {
             {
                 quiet(&["stop", &id])?;
             }
-            quiet(&["rm", &id])?;
+            crate::docker::remove_container(&id, false)?;
         }
         let mut failed = false;
         for (image, id) in self.images {

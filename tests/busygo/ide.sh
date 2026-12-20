@@ -35,16 +35,22 @@ busygo shell sh -es <<'SH'
   test "$PWD" = /workspace
   test -S /var/run/docker.sock
   test "$BUSYGO_TEST" = first
-  touch ~/.local/marker
+  mkdir -p ~/.local/share/opencode
+  touch ~/.local/marker ~/.local/share/opencode/marker
   echo hello > project.txt
 SH
 busygo stop
 busygo start
 echo BUSYGO_TEST=second > "$DEVBOX_ENV_FILE"
+state=$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/home/dev/.local/state/opencode"}}{{.Name}}{{end}}{{end}}' devbox)
+docker volume inspect "$state" >/dev/null
 busygo recreate
+if docker volume inspect "$state" >/dev/null 2>&1; then exit 1; fi
+docker volume inspect devbox-local devbox-docker >/dev/null
 busygo shell sh -es <<'SH'
   test "$BUSYGO_TEST" = second
   test -f ~/.local/marker
+  test -f ~/.local/share/opencode/marker
 SH
 docker tag "$image" busygo-test:ide
 busygo uninstall <<< y

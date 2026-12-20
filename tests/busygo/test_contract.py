@@ -34,6 +34,13 @@ def inspect(field, result):
     return docker("container", "inspect", "--format", "{{." + field + "}}", OLD, out=result)
 
 
+def volume_layout(container, extra=""):
+    return docker("container", "inspect", "--format",
+                  '{{println .Config.Image}}{{range .Mounts}}{{if eq .Type "volume"}}'
+                  '{{println .Name .Destination}}{{end}}{{end}}', container,
+                  out=f"{IDE}\ndevbox-local /home/dev/.local\nanon /home/dev/.local/state/opencode\n{extra}")
+
+
 def create(name, mounts, image, **reply):
     return docker("create", "--name", name, "--restart", "unless-stopped",
                   "--pull", "never", *mounts, image, "sleep", "infinity", **reply)
@@ -254,7 +261,7 @@ class Contract(unittest.TestCase):
         self.check_cli(["start"], prefix + [
             create("devbox", self.ide_mounts(), IDE, out=NEW),
             docker("start", NEW, code=125, err="cannot start\n"),
-            docker("rm", "-f", NEW, code=1),
+            volume_layout(NEW), docker("rm", "-f", "-v", NEW, code=1),
         ], code=1, err=f"cannot start\nCould not remove container {NEW}.\n")
 
     def test_failed_pull_propagates_exit_status(self):
@@ -415,7 +422,7 @@ class Contract(unittest.TestCase):
                     docker("image", "inspect", "--format", "{{.Id}}", IDE, out=local),
                     inspect("State.Running", "false"), docker("rename", OLD, BACKUP),
                     create("devbox", self.ide_mounts(), IDE, out=NEW),
-                    docker("start", NEW), docker("rm", OLD),
+                    docker("start", NEW), volume_layout(OLD), docker("rm", "-v", OLD),
                 ])
                 self.check_cli([action], steps, out=f"Started devbox with {IDE}.\n")
 
@@ -442,7 +449,7 @@ class Contract(unittest.TestCase):
             lookup(), inspect("Config.Image", IDE), docker("pull", image),
             inspect("State.Running", "true"), docker("stop", OLD),
             docker("rename", OLD, BACKUP), create("devbox", self.ide_mounts(), image, out=NEW),
-            docker("start", NEW), docker("rm", OLD),
+            docker("start", NEW), volume_layout(OLD, "custom /data"), docker("rm", OLD),
         ], out=f"Started devbox with {image}.\n")
 
     def test_failed_rename_restarts_previous_container(self):
@@ -475,7 +482,7 @@ class Contract(unittest.TestCase):
                     docker("rename", OLD, BACKUP),
                     create("devbox", self.ide_mounts(), image, out=NEW),
                     docker("start", NEW, code=1, err="start failed\n"),
-                    docker("rm", "-f", NEW), docker("rename", OLD, "devbox"),
+                    volume_layout(NEW), docker("rm", "-f", "-v", NEW), docker("rename", OLD, "devbox"),
                 ])
                 if running:
                     steps.append(docker("start", OLD))

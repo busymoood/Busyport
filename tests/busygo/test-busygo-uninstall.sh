@@ -20,6 +20,11 @@ case "$1 $2" in
     esac ;;
   'container inspect')
     if [[ $4 == *Running* ]]; then echo "${running:-true}"; exit; fi
+    if [[ $4 == *Mounts* ]]; then
+      echo "$repo:latest"
+      if [[ $5 != devbox-note ]]; then echo "anon /home/dev/.local/state/opencode"; fi
+      exit
+    fi
     case "$5" in
       devbox) echo "$repo:dev-jfi sha256:dev-jfi" ;;
       devbox-rust) echo "$repo:rust sha256:rust" ;;
@@ -58,7 +63,7 @@ missing=1 empty=1 busygo uninstall <<< y
 busygo uninstall <<< y
 diff -u - "$LOG" <<EOF
 stop devbox
-rm devbox
+rm -v devbox
 image rm $repo:dev-jfi
 EOF
 : > "$LOG"
@@ -66,7 +71,7 @@ running=false shared=1 busygo note uninstall <<< y
 [[ $(cat "$LOG") == 'rm devbox-note' ]]
 : > "$LOG"
 changed=new busygo rust uninstall <<< y
-[[ $(cat "$LOG") == $'stop devbox-rust\nrm devbox-rust' ]]
+[[ $(cat "$LOG") == $'stop devbox-rust\nrm -v devbox-rust' ]]
 : > "$LOG"
 missing=1 busygo rust uninstall --purge <<< PURGE
 diff -u - "$LOG" <<EOF
@@ -77,9 +82,9 @@ EOF
 busygo uninstall --all --purge <<< PURGE
 diff -u - "$LOG" <<EOF
 stop devbox
-rm devbox
+rm -v devbox
 stop devbox-rust
-rm devbox-rust
+rm -v devbox-rust
 stop devbox-note
 rm devbox-note
 image rm $repo:dev-jfi
