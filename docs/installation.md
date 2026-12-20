@@ -126,7 +126,8 @@ modifying containers.
 
 For a change that has not been released yet, sign in to GitHub and open a
 successful
-[Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml?query=branch%3Afeat%2Fbusygo-rust).
+[Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml)
+for the branch or pull request you want to test.
 Scroll to **Artifacts**. Preview images and downloads expire after 30 days.
 `install.sh` only downloads published releases; use the manual installation
 instructions above for preview artifacts.
