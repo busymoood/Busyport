@@ -64,7 +64,7 @@ class ActionsTest(unittest.TestCase):
         result = self.run_ai("list", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([entry["id"] for entry in json.loads(result.stdout)],
-                         ["doxygen", "rustdoc", "changelog", "explain", "commit", "improve-english"])
+                         ["doxygen", "rustdoc", "changelog", "explain", "commit", "improve-english", "custom"])
         self.assertIn("busyport-doxygen: bundled", self.run_ai("doctor").stdout)
         result = self.run_ai("run", "explain", source="some code", env={"BUSYPORT_AI_DISABLED": "1"})
         self.assertIn("disabled", result.stderr)
@@ -103,6 +103,34 @@ class ActionsTest(unittest.TestCase):
         self.assertEqual((self.data / "stdin").read_text(), "int f(int x) { return x; }\n")
         self.assertEqual(result.stderr, "")
         self.assertTrue(self.run_ai("run", "rustdoc", source="fn value() {}").stdout.startswith("///"))
+
+    def test_custom_prompt(self):
+        prompt = 'Résume en français : "exemple"'
+        selection = 'first line\n{"prompt": "nested"}\n'
+        for flags, source in [
+            (["--prompt", prompt], selection),
+            (["--prompt-stdin"], prompt + "\n" + selection),
+        ]:
+            result = self.run_ai("run", "custom", *flags, source=source)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads((self.data / "stdin").read_text()),
+                             {"prompt": prompt, "selection": selection})
+            self.assertEqual(result.stdout, "A custom action.\n")
+        self.assertEqual((self.data / "requests").read_text().splitlines(), ["busyport-custom"] * 2)
+
+    def test_invalid_custom_requests_do_not_reach_provider(self):
+        for args, source in [
+            (["custom"], "text"),
+            (["custom", "--prompt", "   "], "text"),
+            (["custom", "--prompt", "translate"], "  "),
+            (["custom", "--prompt-stdin"], "\ntext"),
+            (["custom", "--prompt-stdin"], "translate"),
+            (["custom", "--prompt", "translate", "--max-input-bytes", "10"], "text"),
+            (["explain", "--prompt", "translate"], "text"),
+        ]:
+            with self.subTest(args=args):
+                self.assertNotEqual(self.run_ai("run", *args, source=source).returncode, 0)
+        self.assert_no_requests()
 
     def test_improve_english_round_trip(self):
         source = "## Setup\n\nThe `busyport-ai list` command show the actions.\n"

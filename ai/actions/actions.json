@@ -47,6 +47,13 @@
       "role": "busyport-improve-english",
       "context": "selection",
       "output": "new_buffer"
+    },
+    {
+      "id": "custom",
+      "label": "Custom Prompt",
+      "role": "busyport-custom",
+      "context": "selection",
+      "output": "new_buffer"
     }
   ]
 }
