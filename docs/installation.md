@@ -128,10 +128,11 @@ modifying containers.
 
 1. Sign in to GitHub and open a successful [Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml) for your branch (e.g. `dev/jfi`).
 2. Under **Artifacts**, save `SHA256SUMS` and [your platform's archive](#manual-installation) to `~/Downloads`. Keep the `.tar.gz` intact. Artifacts expire after 30 days.
-3. From the Busyport repository root on your host, verify and install both downloads with:
+3. On the host, set the branch to match the run, then verify and install the archive:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/busymoood/Busyport/<preview-branch>/install.sh \
+branch=dev/jfi
+curl -fsSL "https://raw.githubusercontent.com/busymoood/Busyport/$branch/install.sh" \
   | BUSYGO_RELEASE_BASE="file://$HOME/Downloads" sh
 ```
 
@@ -146,31 +147,27 @@ busygo status
 
 ### Try the preview Notes image
 
-`busygo note` uses the stable image. To test `preview-notes`, run this once
-**from your vault directory on the host**. The preview has its own editor
-state, but edits in `/notes` change your actual files.
+Save your work and exit Notes. Run these commands on the host. Switching
+replaces `devbox-note` and reuses your vault and editor volume.
 
 ```sh
-docker run -it --pull=always \
-  --name devbox-note-preview \
-  -v "$PWD:/notes" \
-  -v devbox-note-preview-local:/home/dev/.local \
-  ghcr.io/busymoood/docker-ide:preview-notes
-```
-
-Run `nvim` in the container. Quit Neovim, then type `exit` to return to the host.
-For subsequent sessions, choose one:
-
-```sh
-# Reopen the same preview
-docker start -ai devbox-note-preview
-
-# Open stable Notes
+busygo note switch preview-notes
+busygo note status
 busygo note
 ```
 
-To try a newer preview, exit the container, run `docker rm devbox-note-preview`,
-then repeat `docker run` from your vault. The named volume keeps your editor state.
+Run `nvim` in the container. Quit Neovim and type `exit` before running
+either command on the host:
+
+```sh
+# Refresh the selected preview
+busygo note update
+
+# Return to stable Notes
+busygo note switch notes
+```
+
+To pin a published release, use `busygo note switch notes-v2.0.0`.
 
 ### Return the IDE and CLI to stable
 

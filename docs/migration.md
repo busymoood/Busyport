@@ -31,7 +31,8 @@ Docker image package, config format and data volumes compatible.
   An open shell does not hold it.
 - `busygo` starts only the IDE container; `busygo rust` and `busygo note`
   also open Zsh. `busygo update` updates the container image only. `switch`
-  remains IDE-only. `busygo config` displays paths without reading secrets.
+  now supports the IDE and [Notes](installation.md#try-the-preview-notes-image).
+  `busygo config` displays paths without reading secrets.
 - `busygo uninstall --purge` asks for `PURGE` before deleting the listed
   volumes. It prints a warning when those volumes may also be used by Dev
   Containers. Existing project and notes directories are never deleted.

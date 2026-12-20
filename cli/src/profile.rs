@@ -36,7 +36,7 @@ impl Profile {
     /// Returns the default image reference for this profile.
     ///
     /// The IDE uses the moving `:latest` tag, Rust uses `:rust`, and Notes uses
-    /// `:notes`. `switch` can select another tag only for the IDE.
+    /// `:notes`. The IDE and Notes support `switch` to select another tag.
     pub(crate) fn image(self) -> String {
         let tag = match self {
             Self::Ide => "latest",

@@ -20,7 +20,8 @@ Usage: busygo [rust | note] [command]
   logs [options]        Show Docker logs
   update                Pull the current image and replace if changed
   recreate              Apply new mounts and environment settings
-  switch TAG            Switch image tags (standard IDE only)
+  switch TAG            Change the standard IDE image tag
+  note switch TAG       Select notes, preview-notes or notes-vX.Y.Z
   uninstall [--purge]   Remove the container and unused image
   uninstall --all       Remove all profiles; --purge also deletes volumes
   --version             Show the BusyGo version

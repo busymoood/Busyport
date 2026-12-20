@@ -4,11 +4,14 @@ The host runs the `busygo` Rust executable. It calls Docker through the active
 CLI context. Bind mounts refer to paths on the Docker host. No daemon runs
 inside the IDE. Docker commands there create siblings on the host.
 
-| Profile | Dockerfile target | Image tag | Container | Working directory |
+| Profile | Dockerfile target | Default image tag | Container | Working directory |
 | --- | --- | --- | --- | --- |
 | IDE | `ide` | `latest` | `devbox` | `/workspace` |
 | Rust | `rust` | `rust` | `devbox-rust` | `/workspace` |
 | Notes | `notes` | `notes` | `devbox-note` | `/notes` |
+
+`switch` selects an image tag for the IDE or Notes. `update` reads the
+selected tag from the current container. Rust always uses `rust`.
 
 All images use `ghcr.io/busymoood/docker-ide`. The IDE and Rust images embed
 their Dev Container metadata, tool configs and entrypoint. Docker seeds named
