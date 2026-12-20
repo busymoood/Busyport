@@ -46,7 +46,8 @@ cargo clippy --locked --manifest-path cli/Cargo.toml --all-targets --all-feature
 cargo test --locked --manifest-path cli/Cargo.toml
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml
 python3 -B -m unittest discover -s ai/actions/tests
-shellcheck install.sh tests/busygo/*.sh
+shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh \
+  docker/entrypoints/*.sh docker/tools/* .devcontainer/*.sh
 ```
 
 To read the API documentation for the internal CLI modules in a browser:

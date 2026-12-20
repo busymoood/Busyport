@@ -21,7 +21,9 @@ jobs:
       - run: cargo audit
         working-directory: cli
       - name: Lint shell scripts
-        run: shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh
+        run: |
+          shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh \
+            docker/entrypoints/*.sh docker/tools/* .devcontainer/*.sh
       - name: Check image publication policy without Docker
         run: bash .github/scripts/test-promote-images.sh
 
