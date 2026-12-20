@@ -116,8 +116,9 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
   manual dispatch; it uploads 30-day binary artifacts and checks Linux
   AMD64/ARM64 images. `release.yml` runs only on stable `v*` tags whose
   `cli/Cargo.toml` version matches and whose commit is on `main`, then
-  publishes images and a GitHub release with the three archives,
-  `SHA256SUMS` and `install.sh`. Do not create a
+  publishes images and creates a GitHub release draft with the three archives,
+  `SHA256SUMS` and `install.sh`. Maintainers copy the matching changelog entry
+  into the notes, review and publish the draft manually. Do not create a
   release tag without explicit maintainer approval.
 
 ## 6. Common commands

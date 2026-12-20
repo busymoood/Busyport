@@ -108,11 +108,20 @@ from `docker/Dockerfile` with `.` as the build context and verifies their
   30 days.
 - `.github/workflows/release.yml`: runs only for tags `v*`. It accepts only a
   stable `cli/Cargo.toml` version that matches `v<version>` and is already on
-  `main`, reruns CI, publishes images and creates the GitHub release with the
-  three archives, `SHA256SUMS` and `install.sh`.
+  `main`. The workflow reruns CI, publishes Docker images automatically and
+  creates a GitHub release draft with empty notes, three archives, `SHA256SUMS`
+  and `install.sh`.
+  Rerunning the draft step stops with an error if a draft or release already
+  exists for the tag, preserving manual edits.
 - `.github/workflows/pages.yml`: deploys `site/` from `main` after changes to
   `site/`, the logo or `assets`. The site links to the latest GitHub Release;
   preview downloads are under Actions artifacts.
+
+Before publishing, open the draft in **GitHub → Releases** and manually copy
+the matching version's section from `CHANGELOG.md` into the release notes
+(for example, `## [2.0.0]` for tag `v2.0.0`). Review the notes and all five
+assets, then click **Publish release**. Until publication, `releases/latest/download`
+continues to serve the previous release, even though Docker images have updated.
 
 Never publish a tag, merge, or deploy a site without the maintainer's approval.
 Use `git diff --check` before committing and inspect every commit separately.
