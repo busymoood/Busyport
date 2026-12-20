@@ -18,7 +18,7 @@ use std::process::Command;
 use anyhow::{Result, bail, ensure};
 
 use crate::args::Profile;
-use crate::config::Config;
+use crate::config::{Config, validate_path};
 
 /// Registry image shared by all three profiles.
 pub(crate) const REPO: &str = "ghcr.io/busymoood/docker-ide";
@@ -213,6 +213,9 @@ impl Settings {
         if self.profile == Profile::Note {
             mount(&mut cmd, &self.notes_path()?, "/notes");
         } else {
+            for path in [&self.workspace, &self.share, &self.env_file] {
+                validate_path(path)?;
+            }
             cmd.args(["-v", "/var/run/docker.sock:/var/run/docker.sock"]);
             for (path, target) in [
                 (&self.workspace, ":/workspace"),
