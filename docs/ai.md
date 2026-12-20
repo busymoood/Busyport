@@ -4,6 +4,10 @@ Run `busygo config` to find `DEVBOX_ENV_FILE`. For new installations the
 default is `~/.config/devbox/.ai.env`. Add only the values you need:
 
 ```dotenv
+# Optional Git identity for the IDE and Rust profiles.
+GIT_USER_NAME=Your Name
+GIT_USER_EMAIL=you@example.com
+
 # Keep only the keys for the providers you use.
 DEEPSEEK_API_KEY=replace-me
 OPENAI_API_KEY=replace-me
