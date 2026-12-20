@@ -38,6 +38,26 @@ assert(vim.wait(5000, function()
   return vim.api.nvim_buf_get_name(0) == path
 end), "search did not reopen the saved note")
 assert(picked and vim.wo.wrap and vim.bo.filetype == "markdown")
+
+-- Check the rendered lines: yy alone would also copy concealed text.
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { "```bash", "echo hello", "```", "[site](https://example.org)" })
+vim.cmd("normal! gg0zt")
+vim.treesitter.get_parser():parse(true)
+vim.cmd.redraw({ bang = true })
+local function displayed(row, length)
+  local offset = vim.fn.getwininfo(vim.api.nvim_get_current_win())[1].textoff
+  local text = ""
+  for col = 1, length do
+    text = text .. vim.fn.screenstring(row, offset + col)
+  end
+  return text
+end
+assert(displayed(1, 7) == "```bash", "Opening fence and language should be visible")
+assert(displayed(3, 3) == "```", "Closing fence should be visible")
+assert(displayed(4, 5) == "site ", "External link destination should stay hidden")
+vim.cmd("normal! yy")
+assert(vim.fn.getreg('"') == "```bash\n")
+
 local sent
 local send = vim.api.nvim_ui_send
 vim.api.nvim_ui_send = function(data) sent = data end
