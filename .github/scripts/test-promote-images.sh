@@ -10,10 +10,12 @@ AMD64=$(jq -cn '{ide:"a",notes:"b",rust:"c"} | map_values("sha256:" + (. * 64))'
 ARM64=$(jq -cn '{ide:"d",notes:"e",rust:"f"} | map_values("sha256:" + (. * 64))')
 
 docker() {
+  local expected
   [[ "$1 $2 $3" == "buildx imagetools create" ]] || return 1
   shift 3
   if [[ $1 == --dry-run ]]; then
-    [[ $# == 3 && $2 != "$3" ]] || return 1
+    [[ $# == 3 ]] || return 1
+    printf '%s %s\n' "$2" "$3" >> "$RUNNER_TEMP/sources"
     echo '{"manifests":[{"platform":{"os":"linux","architecture":"amd64"}},{"platform":{"os":"linux","architecture":"arm64"}}]}'
     return
   fi
@@ -22,12 +24,17 @@ docker() {
     shift 2
   done
   [[ $1 == --metadata-file && $# == 4 ]] || return 1
+  expected=${2##*/}
+  expected=${expected%.json}
+  [[ $3 == "$IMAGE@$(jq -er --arg key "$expected" '.[$key]' <<< "$AMD64")" &&
+     $4 == "$IMAGE@$(jq -er --arg key "$expected" '.[$key]' <<< "$ARM64")" ]] || return 1
   echo '{"containerimage.descriptor":{"digest":"test"}}' > "$2"
 }
 export -f docker
 
 run() {
   : > "$tmp/tags"
+  : > "$tmp/sources"
   MODE=$1 GITHUB_REF=$2 GITHUB_REF_NAME=${2##*/} PUBLISH=$3 \
     bash .github/scripts/promote-images.sh
 }
@@ -36,6 +43,9 @@ if GITHUB_EVENT_NAME=push run preview refs/heads/dev/jfi true; then exit 1; fi
 test ! -s "$tmp/tags"
 run preview refs/heads/dev/jfi false
 test ! -s "$tmp/tags"
+for key in ide notes rust; do
+  echo "$IMAGE@$(jq -r ".$key" <<< "$AMD64") $IMAGE@$(jq -r ".$key" <<< "$ARM64")"
+done | diff -u - "$tmp/sources"
 run preview refs/heads/dev/jfi true
 diff -u <(printf '%s\n' preview-ide preview-notes preview-rust) "$tmp/tags"
 run refresh refs/heads/main false
