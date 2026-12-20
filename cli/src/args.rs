@@ -154,10 +154,18 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
         "switch" => {
             let tag = args.next().unwrap_or_default();
             let tag = tag.to_string_lossy();
-            if profile == Profile::Rust || tag == "rust" || tag.starts_with("rust-") {
+            if profile == Profile::Rust
+                || tag == "rust"
+                || tag == "preview-rust"
+                || tag.starts_with("rust-")
+            {
                 bail!("use busygo rust to run the dedicated Rust image.");
             }
-            if profile == Profile::Note || tag == "notes" || tag.starts_with("notes-") {
+            if profile == Profile::Note
+                || tag == "notes"
+                || tag == "preview-notes"
+                || tag.starts_with("notes-")
+            {
                 bail!("use busygo note to run the dedicated notes image.");
             }
             ensure!(
