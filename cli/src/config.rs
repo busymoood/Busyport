@@ -75,7 +75,10 @@ impl<'a> Config<'a> {
     pub(crate) fn load(home: &'a Path) -> Result<Self> {
         let file = home.join(".config/devbox/config");
         let mut values = HashMap::new();
-        if file.try_exists()? {
+        if file
+            .try_exists()
+            .with_context(|| format!("checking {}", file.display()))?
+        {
             ensure!(file.is_file(), "expected a file: {}", file.display());
             let bytes = fs::read(&file).with_context(|| format!("reading {}", file.display()))?;
             for line in bytes.split(|&b| b == b'\n') {
@@ -350,7 +353,11 @@ impl<'a> Config<'a> {
     /// Returns an error if the file cannot be opened or written.
     fn save_workspace(&self, workspace: PathBuf) -> Result<()> {
         let mut data = Vec::new();
-        if self.file.try_exists()? {
+        if self
+            .file
+            .try_exists()
+            .with_context(|| format!("checking {}", self.file.display()))?
+        {
             data.push(b'\n');
         }
         for (key, value) in [
@@ -368,7 +375,8 @@ impl<'a> Config<'a> {
             .append(true)
             .create(true)
             .mode(0o600)
-            .open(&self.file)?
+            .open(&self.file)
+            .with_context(|| format!("opening {}", self.file.display()))?
             .write_all(&data)
             .with_context(|| format!("saving {}", self.file.display()))
     }
