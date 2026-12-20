@@ -128,7 +128,10 @@ For a change that has not been released yet, sign in to GitHub and open a
 successful
 [Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml)
 for the branch or pull request you want to test.
-Scroll to **Artifacts**. Preview images and downloads expire after 30 days.
+Scroll to **Artifacts**. GitHub Actions keeps the BusyGo archives and
+`SHA256SUMS` for 30 days. The GHCR tags `preview-ide`, `preview-notes` and
+`preview-rust` move when maintainers publish new preview images. The artifact
+retention period applies only to the downloads in GitHub Actions.
 `install.sh` only downloads published releases; use the manual installation
 instructions above for preview artifacts.
 
