@@ -117,8 +117,11 @@ def deadline(seconds):
         raise ActionError(f"AI action timed out after {seconds} seconds.")
 
     previous = signal.signal(signal.SIGALRM, timed_out)
-    signal.setitimer(signal.ITIMER_REAL, seconds)
     try:
+        try:
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+        except OverflowError:
+            raise ActionError("Timeout exceeds the supported range.") from None
         yield
     finally:
         signal.setitimer(signal.ITIMER_REAL, 0)
@@ -126,7 +129,10 @@ def deadline(seconds):
 
 
 def limited_read(stream, limit):
-    data = stream.read(limit + 1)
+    try:
+        data = stream.read(limit + 1)
+    except OverflowError:
+        raise ActionError("Input byte limit exceeds the supported range.") from None
     if len(data) > limit:
         raise ActionError(f"Context exceeds the {limit}-byte limit. Select less code or a smaller Git range.")
     return data

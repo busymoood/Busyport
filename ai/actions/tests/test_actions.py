@@ -163,6 +163,17 @@ class ActionsTest(unittest.TestCase):
             self.assertIn("empty" if source.isspace() else "5-byte limit", result.stderr)
         self.assert_no_requests()
 
+    def test_numeric_overflow_is_reported_without_traceback(self):
+        huge = "9" * 30
+        for option, variable in (("--timeout", "BUSYPORT_AI_TIMEOUT_SECONDS"),
+                                 ("--max-input-bytes", "BUSYPORT_AI_MAX_INPUT_BYTES")):
+            for args, env in (([option, huge], {}), ([], {variable: huge})):
+                result = self.run_ai("run", "explain", *args, source="code", env=env)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("exceeds the supported range", result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+        self.assert_no_requests()
+
     def test_timeout_and_redacted_provider_error(self):
         result = self.run_ai("run", "explain", "--timeout", "1", source="code", env={"AI_TEST_DELAY": "10"})
         self.assertIn("timed out", result.stderr)
