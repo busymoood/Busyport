@@ -223,7 +223,8 @@ class Contract(unittest.TestCase):
             (["switch", "rust-v1.4.0"], "use busygo rust to run the dedicated Rust image."),
             (["switch", "preview-rust"], "use busygo rust to run the dedicated Rust image."),
             (["switch", "preview-notes"], "use busygo note to run the dedicated notes image."),
-            (["note", "switch", "latest"], "use busygo note to run the dedicated notes image."),
+            (["switch", "notes-v2.0.0"], "use busygo note to run the dedicated notes image."),
+            (["rust", "switch", "preview-rust"], "use busygo rust to run the dedicated Rust image."),
             (["uninstall", "--force"], "unknown uninstall option: --force"),
         ):
             with self.subTest(args=args):
@@ -232,6 +233,14 @@ class Contract(unittest.TestCase):
                        err=f"Error: unknown command: unknown (see {self.binary} help).\n")
         self.check_cli(["switch", "../bad"], code=1,
                        err=f"Error: usage: {self.binary} switch TAG (e.g. dev-jfi)\n")
+
+    def test_note_switch_rejects_invalid_tags_before_docker(self):
+        for args in ([], ["notes", "extra"], ["latest"], ["preview-ide"], ["preview-rust"],
+                     ["notes-dev"], ["notes-v1.2"], ["notes-v1.2."], ["notes-v1.2.3/other"],
+                     ["notes-v" + "1" * 128 + ".2.3"]):
+            with self.subTest(args=args):
+                self.check_cli(["note", "switch", *args], code=1,
+                               err=f"Error: usage: {self.binary} note switch notes|preview-notes|notes-vX.Y.Z\n")
 
     def test_status_missing_and_present(self):
         self.check_cli(["status"], [lookup(result="")], out="No devbox container found.\n")
@@ -533,6 +542,36 @@ class Contract(unittest.TestCase):
         self.check_cli(["switch", "main"], [
             lookup(), inspect("Config.Image", IDE), docker("pull", f"{REPO}:main"),
         ], code=1, err=f"Error: environment file not found or unreadable: {self.env_file}\n")
+
+    def test_note_switch_preserves_vault_and_editor_volume(self):
+        vault = self.home / "vault"
+        vault.mkdir()
+        self.env["DEVBOX_NOTES_WORKSPACE"] = str(vault)
+        mounts = ["-v", "devbox-note-local:/home/dev/.local",
+                  "--mount", f"type=bind,source={vault},target=/notes"]
+        for previous, tag in (("notes", "preview-notes"), ("preview-notes", "notes"),
+                              ("notes", "notes-v2.0.0")):
+            with self.subTest(tag=tag):
+                current = f"{REPO}:{previous}"
+                image = f"{REPO}:{tag}"
+                layout = volume_layout(OLD)
+                layout["out"] = f"{current}\ndevbox-note-local /home/dev/.local\n"
+                self.check_cli(["note", "switch", tag], [
+                    lookup("devbox-note"), inspect("Config.Image", current), docker("pull", image),
+                    inspect("State.Running", "true"), docker("stop", OLD),
+                    docker("rename", OLD, f"devbox-note-backup-{OLD}"),
+                    create("devbox-note", mounts, image, out=NEW), docker("start", NEW),
+                    layout, docker("rm", OLD),
+                ], out=f"Started devbox-note with {image}.\n")
+
+    def test_note_update_keeps_preview_tag(self):
+        image = f"{REPO}:preview-notes"
+        self.check_cli(["note", "update"], [
+            lookup("devbox-note"), inspect("Config.Image", image), docker("pull", image),
+            inspect("Image", "sha256:a"),
+            docker("image", "inspect", "--format", "{{.Id}}", image, out="sha256:a"),
+            docker("start", OLD),
+        ], out=f"devbox-note is already using the latest image for {image}.\n")
 
     def test_switch_removes_old_container_only_after_start(self):
         image = f"{REPO}:preview-ide"

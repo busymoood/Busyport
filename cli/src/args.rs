@@ -60,7 +60,7 @@ pub(crate) enum Action {
     Update,
     /// Recreate the container with the current image and settings.
     Recreate,
-    /// Pull a standard-IDE image tag and replace it (`switch TAG`).
+    /// Pull an IDE or Notes image tag and replace the container (`switch TAG`).
     Switch(String),
     /// Remove one or all profiles; `purge` also removes named volumes.
     Uninstall {
@@ -112,6 +112,20 @@ fn valid_tag(tag: &str) -> bool {
         && tag.bytes().enumerate().all(|(i, b)| {
             b.is_ascii_alphanumeric() || b == b'_' || (i > 0 && matches!(b, b'.' | b'-'))
         })
+}
+
+/// Notes releases use the same three numeric components as stable release tags.
+fn valid_notes_tag(tag: &str) -> bool {
+    if matches!(tag, "notes" | "preview-notes") {
+        return true;
+    }
+    let Some(version) = tag.strip_prefix("notes-v") else {
+        return false;
+    };
+    let mut parts = version.split('.');
+    valid_tag(tag)
+        && parts.clone().count() == 3
+        && parts.all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Parses command-line arguments for one profile and action.
@@ -176,6 +190,15 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
         }
         "shell" => Action::Shell(args.collect()),
         "logs" => Action::Logs(args.collect()),
+        "switch" if profile == Profile::Note => {
+            let tag = args.next().unwrap_or_default();
+            let tag = tag.to_string_lossy();
+            ensure!(
+                args.len() == 0 && valid_notes_tag(&tag),
+                "usage: {program} note switch notes|preview-notes|notes-vX.Y.Z"
+            );
+            Action::Switch(tag.into_owned())
+        }
         "switch" => {
             let tag = args.next().unwrap_or_default();
             let tag = tag.to_string_lossy();
@@ -186,11 +209,7 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
             {
                 bail!("use busygo rust to run the dedicated Rust image.");
             }
-            if profile == Profile::Note
-                || tag == "notes"
-                || tag == "preview-notes"
-                || tag.starts_with("notes-")
-            {
+            if tag == "notes" || tag == "preview-notes" || tag.starts_with("notes-") {
                 bail!("use busygo note to run the dedicated notes image.");
             }
             ensure!(

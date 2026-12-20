@@ -33,6 +33,9 @@ The directory is writable at `/notes`. On Linux, UID 1000 needs write access.
 Git commits and pushes are manual. The image includes its editor plugins,
 English and French spell checking, and Obsidian navigation.
 
+Use `busygo note switch preview-notes` to [try the preview](installation.md#try-the-preview-notes-image)
+and `busygo note switch notes` to return to stable.
+
 On the home screen use `n` for new, `f` to find, `s` to search, `d` for
 today, `r` for recent, `e` to browse and `q` to quit. `BUSYPORT_NOTES_HOME=0
 nvim` skips this screen. Press Space and pause to see available keys.

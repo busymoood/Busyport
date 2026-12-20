@@ -16,6 +16,7 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 | `busygo update` | Pull the current tag and replace if the image changed |
 | `busygo recreate` | Reapply settings using the current image |
 | `busygo switch TAG` | Change the standard IDE image tag |
+| `busygo note switch TAG` | Select `notes`, [`preview-notes`](installation.md#try-the-preview-notes-image) or `notes-vX.Y.Z` |
 | `busygo config` | [Show, initialize or edit settings](configuration.md) |
 | `busygo git init` | [Set up a shared identity and optional SSH signing](git.md) |
 | `busygo git status` / `busygo git edit` | Inspect the host configuration and agent or open the file in Git's editor |
