@@ -80,6 +80,12 @@ jobs:
             sh install.sh
           expected="busygo $(awk -F'"' '/^version =/ { print $2; exit }' cli/Cargo.toml)"
           test "$("$RUNNER_TEMP/installed-bin/busygo" --version)" = "$expected"
+          # A valid archive with an incompatible executable must leave BusyGo intact.
+          printf '#!/bin/sh\nexit 1\n' > "$release/busygo"
+          (cd "$release" && tar -czf "$ARCHIVE" busygo && shasum -a 256 "$ARCHIVE" > SHA256SUMS)
+          if BUSYGO_RELEASE_BASE="file://$release" BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" \
+            sh install.sh; then exit 1; fi
+          test "$("$RUNNER_TEMP/installed-bin/busygo" --version)" = "$expected"
       - uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.package.outputs.archive }}
