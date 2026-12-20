@@ -144,7 +144,35 @@ busygo switch preview-ide
 busygo status
 ```
 
-### Return to stable
+### Try the preview Notes image
+
+`busygo note` uses the stable image. To test `preview-notes`, run this once
+**from your vault directory on the host**. The preview has its own editor
+state, but edits in `/notes` change your actual files.
+
+```sh
+docker run -it --pull=always \
+  --name devbox-note-preview \
+  -v "$PWD:/notes" \
+  -v devbox-note-preview-local:/home/dev/.local \
+  ghcr.io/busymoood/docker-ide:preview-notes
+```
+
+Run `nvim` in the container. Quit Neovim, then type `exit` to return to the host.
+For subsequent sessions, choose one:
+
+```sh
+# Reopen the same preview
+docker start -ai devbox-note-preview
+
+# Open stable Notes
+busygo note
+```
+
+To try a newer preview, exit the container, run `docker rm devbox-note-preview`,
+then repeat `docker run` from your vault. The named volume keeps your editor state.
+
+### Return the IDE and CLI to stable
 
 ```sh
 # IDE image
