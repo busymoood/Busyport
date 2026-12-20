@@ -187,7 +187,8 @@ h1 span {
 .button.secondary { background: #ffffff05; }
 
 .terminal {
-  max-width: 40rem;
+  max-width: 56rem;
+  scroll-margin-top: 1rem;
   margin-inline: auto;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -220,27 +221,11 @@ h1 span {
 .terminal-lights i:first-child { background: var(--accent-strong); }
 .terminal-lights i:nth-child(2) { background: var(--accent); }
 
-.terminal-body {
-  padding: 1rem 1.1rem 1.2rem;
-  font: .82rem/1.8 var(--mono);
-  overflow-wrap: anywhere;
+.terminal video {
+  display: block;
+  width: 100%;
+  height: auto;
 }
-
-.prompt { color: var(--accent); }
-.path { color: var(--muted); }
-.output { color: var(--faint); }
-
-.cursor {
-  display: inline-block;
-  width: .55em;
-  height: 1.1em;
-  margin-left: .25rem;
-  vertical-align: -.15em;
-  background: var(--accent);
-  animation: blink 1s steps(1) infinite;
-}
-
-@keyframes blink { 50% { opacity: 0; } }
 
 .section {
   padding-block: clamp(2.8rem, 6vw, 4.5rem);
@@ -468,7 +453,6 @@ h1 span {
     border-left: 0;
   }
   .wide-only { display: none; }
-  .terminal-body { font-size: .74rem; padding: .85rem; }
   .section-heading { gap: .7rem; }
   .site-footer { align-items: flex-start; }
 }

@@ -33,20 +33,18 @@
       <p class="lede">Neovim, tmux, Zsh, Lazygit and OpenCode in a portable container. Your projects stay on your machine.</p>
       <div class="hero-actions">
         <a class="button primary" href="#install">Install BusyGo <span aria-hidden="true">↓</span></a>
-        <a class="button secondary" href="https://github.com/busymoood/Busyport/blob/main/docs/README.md">Read the guides <span aria-hidden="true">↗</span></a>
+        <a class="button secondary" href="#demo"><span aria-hidden="true">▶</span> Watch demo</a>
       </div>
 
-      <div class="terminal" role="img" aria-label="Example session: busygo start starts the devbox, then busygo shell opens it in /workspace.">
+      <div class="terminal" id="demo">
         <div class="terminal-bar">
           <span class="terminal-lights" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span>devbox</span>
+          <span id="demo-title">Busyport demo · 0:25</span>
         </div>
-        <div class="terminal-body">
-          <div><span class="prompt">~</span> busygo start</div>
-          <div class="output">Started devbox with ghcr.io/busymoood/docker-ide:latest.</div>
-          <div><span class="prompt">~</span> busygo shell</div>
-          <div>dev@devbox<span class="path">:/workspace$</span> <i class="cursor" aria-hidden="true"></i></div>
-        </div>
+        <video controls playsinline preload="metadata" width="1280" height="720"
+               aria-labelledby="demo-title" src="./busyport_demo.mp4">
+          <a href="./busyport_demo.mp4">Download the Busyport demo (MP4)</a>
+        </video>
       </div>
     </section>
 
@@ -180,6 +178,12 @@ busygo shell</code></pre>
   </footer>
 
   <script>
+    document.querySelector('a[href="#demo"]').addEventListener('click', () => {
+      const video = document.querySelector('#demo video');
+      // Native controls remain available if the browser blocks playback.
+      video.play().catch(() => {});
+    });
+
     if (navigator.clipboard?.writeText) {
       document.querySelectorAll('.command-panel').forEach(panel => {
         const button = panel.querySelector('button');
