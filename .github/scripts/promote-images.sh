@@ -2,6 +2,7 @@
 set -euo pipefail
 
 case "$MODE:$GITHUB_REF" in
+  preview:refs/heads/dev/jfi) [[ "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] ;;
   refresh:refs/heads/main) ;;
   release:refs/tags/v*) [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
   *) exit 1 ;;
@@ -28,7 +29,9 @@ done
 echo "### $MODE — $GITHUB_SHA (publish: $PUBLISH)" >> "$GITHUB_STEP_SUMMARY"
 for profile in ide notes rust; do
   sources "$profile"
-  if [[ "$profile" == ide ]]; then
+  if [[ "$MODE" == preview ]]; then
+    tags=("preview-$profile")
+  elif [[ "$profile" == ide ]]; then
     tags=(latest main)
     prefix=
   else

@@ -113,12 +113,9 @@ Points to watch:
   between `devcontainer.json` and `docker-compose.yml`. Adding a
   `postStartCommand` is safe: lifecycle hooks are collected, the image one still
   runs.
-- **Tag naming**: CI runs automatically only on `main` (tags `main` + `latest`).
-  Other branches are published only when the workflow is **manually dispatched**
-  (`gh workflow run ci.yml --ref dev/jfi`), with the branch name as tag (`/` →
-  `-`, e.g. `dev/jfi` → `dev-jfi`). There are no version or SHA tags. To pin an
-  exact build, use the digest (`@sha256:...`) — **never write a tag that does not
-  exist**.
+- **Image tags**: Manual previews use `preview-ide`, `preview-notes` and
+  `preview-rust`. Verify that a tag exists before using it. To pin an exact
+  build, use the digest (`@sha256:...`).
 - **`devcontainer up` on an existing container does not replay
   `postStartCommand`**: for a full cycle, use `--remove-existing-container`
   (volume preserved) or run `devbox-agent-relay start; onstart --no-shell`

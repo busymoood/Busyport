@@ -112,11 +112,15 @@ from `docker/Dockerfile` with `.` as the build context and verifies their
   For a manual check, select **Actions → Refresh Docker images → Run workflow**
   on `main`. Leave **Update floating GHCR tags after validation** unchecked to
   upload untagged candidates and test them without moving public tags.
+- Maintainers can manually publish preview images through GitHub Actions to
+  test changes before a release. Previews update only `preview-ide`,
+  `preview-notes` and `preview-rust`, leaving production tags unchanged.
 - `.github/workflows/docker-images.yml`: serializes release and refresh runs.
+  Previews use a separate concurrency group.
   It runs CI, builds all profiles without cache on native AMD64 and ARM64
   runners and runs the integration suite against the candidates by digest.
-  Check the job summaries for versions, digests and tags. A failed validation
-  blocks all tag updates. GHCR updates are sequential; if publication itself
+  Check the job summaries for versions, digests and tags. A failed candidate
+  test blocks all tag updates. GHCR updates are sequential; if publication itself
   fails, check for partially updated tags before retrying.
   Test tag selection locally with `bash .github/scripts/test-promote-images.sh`
   (requires Bash and jq; Docker is mocked).

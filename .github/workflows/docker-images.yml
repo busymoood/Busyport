@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: busyport-ghcr-images
+  group: ${{ inputs.mode == 'preview' && 'busyport-ghcr-preview' || 'busyport-ghcr-images' }}
   cancel-in-progress: false
 
 env:
@@ -27,9 +27,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Check publication mode and source
+        env:
+          EVENT: ${{ github.event_name }}
         shell: bash
         run: |
           case "$MODE:$GITHUB_REF" in
+            preview:refs/heads/dev/jfi) test "$EVENT" = workflow_dispatch ;;
             refresh:refs/heads/main) ;;
             release:refs/tags/v*) [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
             *) echo "::error::Invalid image mode or source ref"; exit 1 ;;
@@ -37,7 +40,7 @@ jobs:
 
   checks:
     needs: validate
-    uses: ./.github/workflows/ci.yml
+    uses: ./.github/workflows/checks.yml
     with:
       test_candidates_separately: true
 
@@ -93,3 +96,28 @@ jobs:
           ARM64: ${{ needs.native.outputs.arm64 }}
           PUBLISH: ${{ inputs.publish }}
         run: bash .github/scripts/promote-images.sh
+
+  verify-preview:
+    needs: promote
+    if: inputs.mode == 'preview' && inputs.publish
+    permissions:
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Pull each published preview and verify its revision
+        run: |
+          for profile in ide notes rust; do
+            ref="$IMAGE:preview-$profile"
+            docker pull "$ref"
+            revision=$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$ref")
+            test "$revision" = "$GITHUB_SHA"
+          done
