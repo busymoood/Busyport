@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Integration test for a clean Docker runner with the local :notes tag.
 set -euo pipefail
+[[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
 trap 'echo "::error file=tests/busygo/test-busygo-note.sh,line=$LINENO::Notes check failed (exit $?)"' ERR
 
 docker image inspect ghcr.io/busymoood/docker-ide:notes >/dev/null
