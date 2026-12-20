@@ -21,8 +21,25 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$GITHUB_REF_NAME" = "v$version"
 
-  images:
+  check-existing:
     needs: verify-release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # Listing unpublished drafts requires push access.
+    steps:
+      - &check-existing
+        name: Reject an existing release or draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "::error::A release or draft already exists for $GITHUB_REF_NAME. Review its notes and assets manually."
+            exit 1
+          fi
+
+  images:
+    needs: check-existing
     permissions:
       contents: read
       packages: write
@@ -48,6 +65,8 @@ jobs:
         with:
           name: SHA256SUMS
           skip-decompress: true
+      # Recheck in case a maintainer created a draft during the builds.
+      - *check-existing
       - name: Check all three archives and prepare a GitHub release draft
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,13 +74,6 @@ jobs:
           archives=(busygo-{linux-amd64,linux-arm64,macos-arm64}.tar.gz)
           sha256sum "${archives[@]}" | diff -u SHA256SUMS -
           test -f install.sh
-
-          # The list endpoint includes unpublished drafts for this write token.
-          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
-          if grep -Fxq -- "$GITHUB_REF_NAME" <<< "$tags"; then
-            echo "::error::A release or draft already exists for $GITHUB_REF_NAME. Review its notes and assets manually."
-            exit 1
-          fi
 
           gh release create "$GITHUB_REF_NAME" "${archives[@]}" SHA256SUMS install.sh \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
