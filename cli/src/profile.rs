@@ -278,7 +278,7 @@ fn mount(cmd: &mut Command, source: &Path, target: &str) {
 /// Adds platform-appropriate SSH agent forwarding arguments to a create command.
 ///
 /// On macOS, `DEVBOX_SSH_AGENT=1` mounts Docker Desktop's built-in socket and
-/// clears `SSH_AUTH_SOCK` inside the container; `DEVBOX_SSH_AGENT=relay` sets
+/// sets `SSH_AUTH_SOCK` to that path; `DEVBOX_SSH_AGENT=relay` sets
 /// the environment expected by the image's TCP relay helper. On other hosts,
 /// an accessible Unix socket named by `SSH_AUTH_SOCK` is bind-mounted at
 /// `/ssh-agent`; an unset or missing socket only prints a warning, because
