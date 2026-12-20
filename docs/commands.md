@@ -17,6 +17,10 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 | `busygo recreate` | Reapply settings using the current image |
 | `busygo switch TAG` | Change the standard IDE image tag |
 | `busygo config` | [Show, initialize or edit settings](configuration.md) |
+| `busygo git init` | [Set up a shared identity and optional SSH signing](git.md) |
+| `busygo git status` / `busygo git edit` | Inspect the host configuration and agent or open the file in Git's editor |
+| `busygo git signing enable` / `busygo git signing disable` | Select a key or turn off automatic commit and tag signing |
+| `busygo git signing key` | Print the saved SSH public key |
 | `busygo --version` | Print the CLI version |
 | `busygo help` | Show usage |
 

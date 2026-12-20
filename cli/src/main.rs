@@ -13,6 +13,7 @@
 mod args;
 mod config;
 mod docker;
+mod git;
 mod profile;
 mod replace;
 mod uninstall;
@@ -97,6 +98,9 @@ fn run() -> Result<()> {
         return uninstall::uninstall(profile, all, purge);
     }
     let guard = action.mutates().then(|| lock(home)).transpose()?;
+    if let Action::Git(command) = action {
+        return git::run(home, command);
+    }
     let config = Config::load(home)?;
     match action {
         Action::Config => return config.show(),

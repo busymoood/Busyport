@@ -93,6 +93,7 @@ pub(crate) struct Settings {
     workspace: PathBuf,
     /// Host directory mounted at `/host-home` for IDE profiles.
     share: PathBuf,
+    git_dir: PathBuf,
     /// Optional environment file passed with `--env-file` for IDE profiles.
     env_file: PathBuf,
     /// Whether a missing default env file is tolerated (macOS convenience).
@@ -130,6 +131,7 @@ impl Settings {
             file: config.file.clone(),
             workspace,
             share: config.share(),
+            git_dir: config.home.join(crate::git::DIRECTORY),
             env_file: config.env_file(),
             optional_env: cfg!(target_os = "macos") && config.get("DEVBOX_ENV_FILE").is_none(),
         })
@@ -231,6 +233,13 @@ impl Settings {
                 bail!(
                     "environment file not found or unreadable: {}",
                     self.env_file.display()
+                );
+            }
+            if self.git_dir.is_dir() {
+                mount(
+                    &mut cmd,
+                    &self.git_dir,
+                    "/home/dev/.config/busyport,readonly",
                 );
             }
             if cfg!(target_os = "macos") {

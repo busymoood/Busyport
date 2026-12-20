@@ -18,6 +18,37 @@ devcontainer exec --workspace-folder . zsh
 The image metadata selects user `dev`, sets up the SSH relay and mounts the
 [Docker socket](security.md). It also shares editor state across projects.
 
+## Shared Git identity
+
+To share the [BusyGo identity and SSH signing settings](git.md),
+add the following host setup and mount on Linux or macOS. Merge them with
+any existing initialization and mounts. Leave `GIT_CONFIG_GLOBAL` at the
+image default so Git can still save container preferences.
+
+```json
+{
+  "image": "ghcr.io/busymoood/docker-ide:latest",
+  "initializeCommand": ["sh", "-c", "mkdir -p \"$HOME/.config/busyport\""],
+  "mounts": [
+    "source=${localEnv:HOME}/.config/busyport,target=/home/dev/.config/busyport,type=bind,readonly"
+  ]
+}
+```
+
+The empty directory lets contributors start without BusyGo. To set up an
+identity manually, run these commands on the host:
+
+```sh
+mkdir -p ~/.config/busyport
+git config --file ~/.config/busyport/gitconfig user.name "Your Name"
+git config --file ~/.config/busyport/gitconfig user.email you@example.org
+```
+
+Rebuild after adding the mount. The directory must be readable by `dev`.
+SSH signing also requires a working forwarded agent.
+
+## Agent and environment file
+
 For SSH on Linux and an optional [environment file](ai.md), add these properties:
 
 ```json

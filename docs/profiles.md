@@ -7,7 +7,7 @@ Use `busygo rust start` or `busygo note start` to start in the background.
 
 Run `busygo start`, then `busygo shell`. Open a project in `/workspace`
 with `nvim .`, use `lazygit` for Git, or start a `tmux` session. LazyVim
-downloads plugins on first use. [Configure AI and Git](ai.md) if needed.
+downloads plugins on first use. Configure [AI tools](ai.md) and [Git](git.md) if needed.
 
 ## Rust
 
