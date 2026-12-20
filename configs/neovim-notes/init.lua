@@ -7,6 +7,7 @@ local pick = require("mini.pick")
 pick.setup({ source = { show = pick.default_show } })
 require("notes.appearance")
 require("notes.markdown")
+require("notes.swap")
 require("obsidian").setup({
   legacy_commands = false,
   workspaces = { { name = "notes", path = vim.env.OBSIDIAN_VAULT_PATH } },
