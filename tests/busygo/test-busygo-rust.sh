@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run on a clean Docker host with a locally built :rust image.
 set -euo pipefail
+[[ ${RUNNER_ENVIRONMENT:-} == github-hosted ]] || exit 1
 trap 'echo "::error file=tests/busygo/test-busygo-rust.sh,line=$LINENO::Rust check failed (exit $?)"' ERR
 
 docker image inspect ghcr.io/busymoood/docker-ide:rust >/dev/null

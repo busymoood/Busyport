@@ -85,9 +85,9 @@ Builds and real-container checks run on disposable GitHub-hosted runners in
 `.github/workflows/ci.yml`, on native Linux AMD64 and ARM64. Do not run them
 against Docker resources you care about: `tests/busygo/ide.sh` and the note and
 rust test scripts create and remove the standard `devbox` containers/volumes.
-The IDE script only runs when `RUNNER_ENVIRONMENT=github-hosted`.
+All three scripts require `RUNNER_ENVIRONMENT=github-hosted`.
 
-To run the same checks on a disposable Linux Docker host, build the local tags
+To run the same checks on a disposable GitHub-hosted Linux runner, build the local tags
 (`ghcr.io/busymoood/docker-ide:latest`, `:notes`, `:rust`) using
 `docker/Dockerfile` with the repository root as context, build `busygo`, then:
 
