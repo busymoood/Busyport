@@ -35,7 +35,7 @@ const ENV_FILE: &str = "DEVBOX_ENV_FILE";
 /// [`Config::init`] or [`Config::setup`]).
 pub(crate) struct Config<'a> {
     /// User's home directory, used for defaults and the relative `~` expansion.
-    home: &'a Path,
+    pub(crate) home: &'a Path,
     /// Absolute path of the `KEY=value` configuration file.
     pub(crate) file: PathBuf,
     /// First nonempty value for each key found in the configuration file.

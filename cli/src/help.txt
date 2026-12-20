@@ -9,6 +9,11 @@ Usage: busygo [rust | note] [command]
   config                Show effective paths without reading secrets
   config init           Set up your projects directory
   config edit           Open the settings file in your editor
+  git init              Set up shared Git identity and optional SSH signing
+  git status | edit     Inspect or edit the shared host Git configuration
+  git signing enable    Select an agent key to sign commits and tags
+  git signing disable   Turn off automatic signing
+  git signing key       Print the selected public key
 
   status                Show the container image and status
   stop | restart        Stop or restart the container

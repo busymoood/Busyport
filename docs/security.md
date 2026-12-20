@@ -6,6 +6,11 @@ access. Run only trusted projects and plugins. The same applies to Dev
 Containers using these images. Notes omits the Docker socket, `/host-home`,
 Docker credentials and `.ai.env`.
 
+IDE and Rust can read the entire `~/.config/busyport` directory through a
+read-only mount. Reserve it for the shared Git configuration and public
+signing key. Other files there are visible too. Uninstall preserves this
+host directory, even with `--purge`.
+
 All three profiles can write to mounted directories. Forwarded SSH agents
 can sign requests while connected. Keep secrets out of Git and logs; Docker
 inspection can reveal environment values.

@@ -1,13 +1,11 @@
-# Git identity and AI keys
+# AI keys and model selection
+
+## Environment file
 
 Run `busygo config` to find `DEVBOX_ENV_FILE`. For new installations the
 default is `~/.config/devbox/.ai.env`. Add only the values you need:
 
 ```dotenv
-# Optional Git identity for the IDE and Rust profiles.
-GIT_USER_NAME=Your Name
-GIT_USER_EMAIL=you@example.com
-
 # Keep only the keys for the providers you use.
 DEEPSEEK_API_KEY=replace-me
 OPENAI_API_KEY=replace-me
@@ -22,9 +20,7 @@ AICHAT_MODEL=openai:gpt-6-luna
 
 Keep the file outside Git with permissions `600`. Docker users with inspection
 privileges can see container environment values. Save work and run `busygo recreate`
-or `busygo rust recreate` after editing it. The saved Git identity persists
-in the profile's volume even if you remove those lines. Repository settings
-take precedence. Notes ignores the file; configure Git inside that container.
+or `busygo rust recreate` after editing it. Notes ignores this file.
 
 ## Choose an AIChat provider
 

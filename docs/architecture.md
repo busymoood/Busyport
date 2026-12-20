@@ -15,6 +15,11 @@ their Dev Container metadata, tool configs and entrypoint. Docker seeds named
 volumes on first use. The per-container OpenCode state volume is separate
 from persistent sessions under `~/.local/share`. See [storage](security.md).
 
+BusyGo mounts `~/.config/busyport` read-only at `/home/dev/.config/busyport`
+when present for IDE and Rust. Dev Containers opt in [per project](devcontainers.md#shared-git-identity).
+`onstart` includes the shared `gitconfig` from the writable global
+`~/.local/gitconfig`. SSH signing uses a public key and the forwarded agent.
+
 Releases, weekly refreshes and previews share a [publication workflow](../.github/workflows/docker-images.yml).
 Native AMD64 and ARM64 runners upload candidates by digest. Each Rust build
 uses the corresponding IDE digest. The runners pull those same candidates

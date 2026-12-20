@@ -53,6 +53,7 @@ Edits there change the files on your computer. Type `exit` to leave the shell.
 | `busygo stop` | Stop it without deleting it |
 | `busygo update` | Update the container image |
 | `busygo config` | Show paths |
+| `busygo git init` | [Share a Git identity and optionally sign with SSH](docs/git.md) |
 | `busygo help` | List commands |
 
 The default images also refresh weekly from `main`. Run `busygo update` to

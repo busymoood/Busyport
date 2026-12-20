@@ -7,7 +7,8 @@
 | Manage containers and images | [Commands](commands.md) |
 | Work in the IDE, Rust or Notes | [Profiles and shortcuts](profiles.md) |
 | Use my SSH agent or Bitwarden | [SSH](ssh.md) |
-| Configure Git and AI tools | [Environment variables](ai.md) |
+| Configure Git | [Shared Git identity and SSH signing](git.md) |
+| Configure AI tools | [API keys and model selection](ai.md) |
 | Open one container per project | [Dev Containers](devcontainers.md) |
 | Use a server or Raspberry Pi | [Remote access](remote.md) |
 | Understand permissions and data loss | [Security](security.md) |

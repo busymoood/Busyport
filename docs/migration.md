@@ -6,6 +6,11 @@ Docker image package, config format and data volumes compatible.
 
 ## User changes
 
+- Optional [shared Git identity](git.md): run `busygo git init`
+  on the host. Existing `.ai.env` settings remain valid. Remove any Dev
+  Container override pointing `GIT_CONFIG_GLOBAL` directly at the read-only
+  file, keep the directory mount and rebuild with the updated image.
+
 - Use the native `busygo` binary instead of `script/busygo.sh` or the v1
   `script/install.sh`. Those scripts are retired. BusyGo 2 publishes a new
   release `install.sh` that downloads and verifies the Rust executable; see

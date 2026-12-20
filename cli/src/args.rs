@@ -37,6 +37,8 @@ pub(crate) enum Action {
     Init,
     /// Open the configuration file in the user's editor (`config edit`).
     Edit,
+    /// Manage the shared host Git identity.
+    Git(GitAction),
     /// Show the profile's Docker container table or absence.
     Status,
     /// Start an existing container or create it from the profile image.
@@ -69,6 +71,16 @@ pub(crate) enum Action {
     },
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum GitAction {
+    Init,
+    Status,
+    Edit,
+    Enable,
+    Disable,
+    Key,
+}
+
 impl Action {
     /// Returns whether the action may change Docker resources or local setup.
     ///
@@ -81,6 +93,7 @@ impl Action {
             Self::Help
                 | Self::Version
                 | Self::Config
+                | Self::Git(GitAction::Status | GitAction::Key)
                 | Self::Status
                 | Self::Shell(_)
                 | Self::Logs(_)
@@ -135,6 +148,18 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
     let command = command.to_string_lossy();
     let action = match command.as_ref() {
         "help" | "--help" | "-h" => Action::Help,
+        "git" if profile == Profile::Ide => {
+            let args = args.as_slice();
+            Action::Git(match args {
+                [a] if a == "init" => GitAction::Init,
+                [a] if a == "status" => GitAction::Status,
+                [a] if a == "edit" => GitAction::Edit,
+                [a, b] if a == "signing" && b == "enable" => GitAction::Enable,
+                [a, b] if a == "signing" && b == "disable" => GitAction::Disable,
+                [a, b] if a == "signing" && b == "key" => GitAction::Key,
+                _ => bail!("usage: {program} git init|status|edit|signing <enable|disable|key>"),
+            })
+        }
         "config" => {
             let usage = format!("usage: {program} config [init|edit]");
             ensure!(profile == Profile::Ide && args.len() <= 1, "{usage}");

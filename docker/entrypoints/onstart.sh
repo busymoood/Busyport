@@ -184,6 +184,38 @@ set_global_git_config core.editor nvim
 set_global_git_config user.name "${GIT_USER_NAME:-}"
 set_global_git_config user.email "${GIT_USER_EMAIL:-}"
 
+# Git skips absent include files. Keep the include when another Dev Container
+# uses the same state volume without mounting the host Git directory.
+shared_git="${HOME}/.config/busyport/gitconfig"
+if [[ "${GIT_CONFIG_GLOBAL:-}" == "${LOCAL_DIR}/gitconfig" && -d "${shared_git%/*}" ]]; then
+  shared_include=\~/.config/busyport/gitconfig
+  # Git inserts --add into an existing [include] section, which may precede
+  # [user]. Keep this dedicated section last even when .ai.env arrives later.
+  # Ignore unrelated settings added after our include.
+  last_setting="$(git config --global --get-regexp '^(user\.|include\.path$|commit\.gpgsign$|tag\.gpgsign$|gpg\.format$)' 2>/dev/null | tail -n 1 || true)"
+  if [[ "$last_setting" != "include.path $shared_include" ]] &&
+     git config --global --fixed-value --get-all include.path "$shared_include" >/dev/null 2>&1; then
+    git config --global --fixed-value --unset-all include.path "$shared_include" || warn "Could not remove shared Git include."
+  fi
+  if ! git config --global --fixed-value --get-all include.path "$shared_include" >/dev/null 2>&1; then
+    printf '\n[include]\n    path = %s\n' "$shared_include" >> "$GIT_CONFIG_GLOBAL" || warn "Could not include shared Git identity."
+  fi
+  if [[ ! -x "${shared_git%/*}" || ( -e "$shared_git" && ! -r "$shared_git" ) ]]; then
+    warn "Shared Git identity is unreadable: $shared_git"
+  fi
+fi
+
+if [[ "$(git config --global --includes --get gpg.format 2>/dev/null || true)" == ssh &&
+      "$(git config --global --includes --bool --get commit.gpgsign 2>/dev/null || true)" == true ]]; then
+  signing_key="$(git config --global --includes --path --get user.signingkey 2>/dev/null || true)"
+  if [[ "$signing_key" == "${shared_git%/*}/signing_key.pub" ]]; then
+    fingerprint="$(ssh-keygen -lf "$signing_key" 2>/dev/null | awk 'NR == 1 {print $2}' || true)"
+    if [[ -z "$fingerprint" ]] || ! ssh-add -l 2>/dev/null | awk '{print $2}' | grep -Fxq "$fingerprint"; then
+      warn "SSH signing key unavailable. Check ssh-add -l before committing."
+    fi
+  fi
+fi
+
 # ----------------------------------------------------------------------------
 # 6. Zsh as the default shell
 # ----------------------------------------------------------------------------

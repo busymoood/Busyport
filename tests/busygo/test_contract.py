@@ -124,6 +124,93 @@ class Contract(unittest.TestCase):
         for args in (["-h"], ["--help"], ["note", "help"], ["rust", "--help"]):
             self.check_cli(args, out=help_text)
 
+    def test_shared_git_identity(self):
+        (self.home / "bin/git").symlink_to(shutil.which("git"))
+        self.env["GIT_CONFIG_NOSYSTEM"] = "1"
+        self.assertIn("busygo git init", self.check_cli(["git", "status"], out=None))
+        (self.home / ".gitconfig").write_text(
+            "[user]\nname = Host Name\nemail = user@example.org\n[other]\nsecret = private\n")
+        self.check_cli(["git", "init"], reply="\n\nn", out=None)
+        shared = self.home / ".config/busyport"
+        config = shared / "gitconfig"
+        self.assertNotIn("private", config.read_text())
+        self.assertIn("Host Name", self.check_cli(["git", "status"], out=None))
+        self.check_cli(["git", "init"], code=1,
+                       err="Error: configuration exists; use busygo git edit\n")
+        self.env["GIT_EDITOR"] = "cat"
+        self.check_cli(["git", "edit"], out=config.read_text())
+        mounts = self.ide_mounts() + ["--mount",
+            f"type=bind,source={shared},target=/home/dev/.config/busyport,readonly"]
+        self.check_cli([], [
+            lookup(result=""), docker("image", "inspect", IDE),
+            create("devbox", mounts, IDE, out=NEW), docker("start", NEW),
+        ], out=f"Started devbox with {IDE}.\n")
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("ssh-agent"),
+                         "requires Linux and OpenSSH")
+    def test_git_signing_and_bootstrap(self):
+        tools = self.home / "bin"
+        for tool in ("git", "ssh-add", "ssh-keygen", "mkdir", "ln", "seq", "wc", "tr",
+                     "awk", "grep", "sleep", "bash", "tail"):
+            (tools / tool).symlink_to(shutil.which(tool))
+        (tools / "ssh-keyscan").symlink_to(shutil.which("true"))
+        self.env["GIT_CONFIG_NOSYSTEM"] = "1"
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.home / ".local/gitconfig")
+
+        def run(*args, **kwargs):
+            return subprocess.run(args, cwd=self.home, env=self.env, check=True,
+                                  text=True, capture_output=True, timeout=10, **kwargs)
+
+        agent = shutil.which("ssh-agent")
+        for line in run(agent, "-s").stdout.splitlines():
+            if line.startswith(("SSH_AUTH_SOCK=", "SSH_AGENT_PID=")):
+                name, value = line.split(";")[0].split("=", 1)
+                self.env[name] = value
+        self.addCleanup(run, agent, "-k")
+        run("ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", "testkey")
+        run("ssh-add", "testkey")
+        self.check_cli(["git", "init"], reply="Shared Name\nuser@example.org\ny\n", out=None)
+        self.check_cli(["git", "signing", "key"], out=(self.home / "testkey.pub").read_text())
+        self.assertIn("key: loaded", self.check_cli(["git", "status"], out=None))
+        shared = self.home / ".config/busyport"
+        bootstrap = ["bash", ROOT / "docker/entrypoints/onstart.sh", "--no-shell"]
+        (self.home / ".local").mkdir()
+        run("git", "config", "--global", "include.path", str(self.home / "other"))
+        run(*bootstrap)
+        self.env["GIT_USER_NAME"] = "Legacy"
+        for _ in range(2):
+            run(*bootstrap)
+        self.assertEqual(run("git", "config", "--global", "--get-all", "include.path").stdout,
+                         f"{self.home}/other\n~/.config/busyport/gitconfig\n")
+        self.assertEqual(run("git", "config", "user.name").stdout, "Shared Name\n")
+        run("git", "init", "-q")
+        run("git", "config", "user.name", "Local")
+        run("git", "commit", "--allow-empty", "-m", "signed")
+        self.assertIn("author Local <user@example.org>", run("git", "cat-file", "-p", "HEAD").stdout)
+        run("git", "tag", "test", "-m", "signed")
+        allowed = self.home / "allowed_signers"
+        allowed.write_text("user@example.org " + (self.home / "testkey.pub").read_text())
+        run("git", "config", "gpg.ssh.allowedSignersFile", allowed)
+        run("git", "verify-commit", "HEAD")
+        run("git", "verify-tag", "test")
+        run("ssh-add", "-D")
+        self.assertIn("SSH signing key unavailable", run(*bootstrap).stderr)
+        with self.assertRaises(subprocess.CalledProcessError):
+            run("git", "commit", "--allow-empty", "-m", "missing key")
+        self.check_cli(["git", "signing", "disable"], out=None)
+        run("git", "commit", "--allow-empty", "-m", "unsigned")
+        run("ssh-add", "testkey")
+        self.check_cli(["git", "signing", "enable"], reply="1", out=None)
+        self.assertIn("commit.gpgsign: true", self.check_cli(["git", "status"], out=None))
+        shared.rename(self.home / "unmounted")
+        run(*bootstrap)
+        self.assertEqual(run("git", "config", "--global", "--includes", "user.name").stdout,
+                         "Legacy\n")
+        # A second Dev Container sharing the volume must leave the first one's include intact.
+        (self.home / "unmounted").rename(shared)
+        self.assertEqual(run("git", "config", "--global", "--includes", "user.name").stdout,
+                         "Shared Name\n")
+
     def test_invalid_home_prevents_lock_creation(self):
         for home in ("", "relative"):
             self.env["HOME"] = home
@@ -231,6 +318,8 @@ class Contract(unittest.TestCase):
         ], out=f"pulling\nStarted devbox with {IDE}.\n")
 
     def test_rust_uses_own_workspace_and_volumes(self):
+        shared = self.home / ".config/busyport"
+        shared.mkdir()
         workspace = str(self.home / "Rust Projects")
         self.config.write_text(f"DEVBOX_RUST_WORKSPACE={workspace}")
         extra = [
@@ -240,6 +329,7 @@ class Contract(unittest.TestCase):
         ]
         image = f"{REPO}:rust"
         mounts = self.ide_mounts("devbox-rust", workspace, extra)
+        mounts += ["--mount", f"type=bind,source={shared},target=/home/dev/.config/busyport,readonly"]
         self.check_cli(["rust", "start"], [
             lookup("devbox-rust", ""), docker("image", "inspect", image),
             create("devbox-rust", mounts, image, out=NEW), docker("start", NEW),
@@ -333,6 +423,7 @@ class Contract(unittest.TestCase):
         self.assertFalse(self.env_file.exists())
 
     def test_notes_prompt_is_interactive_and_saves_only_the_directory(self):
+        (self.home / ".config/busyport").mkdir()
         self.check_cli(["note", "start"], [lookup("devbox-note", "")], code=1,
                        err="Error: set DEVBOX_NOTES_WORKSPACE to your notes directory.\n")
         vault = str(self.home / 'my notes, "archive"')
