@@ -44,6 +44,12 @@ open the contextual action picker, or use `:AIAction <id>` directly.
 | `changelog` | Confirm or edit the suggested `TAG..HEAD` range. With no reachable tag, enter the range yourself. Edit or save the new Markdown buffer with `:write path.md`. |
 | `commit` | Stage changes, then open a draft based on the staged diff. |
 | `improve-english` | Select a passage and choose **Improve Technical English**. An Ex range such as `:10,15AIAction improve-english` sends those full lines. The revised text opens in a new Markdown buffer for review. |
+| `custom` | Select text or code in any file, press `<leader>aa` and choose **Custom Prompt**, or run `:10,15AIAction custom` for whole lines. |
+
+For **Custom Prompt**, enter a one-line instruction such as “Explain this
+function in French” and press `Enter`. Press `Esc` or submit an empty prompt
+to cancel without sending anything. AIChat receives your instruction and the
+selection. The response opens in a new Markdown buffer; the original stays intact.
 
 Use `improve-english` for drafts of READMEs, API docs, pull request descriptions,
 issues, and code comments. It asks AIChat to improve clarity and grammar while
@@ -69,7 +75,13 @@ busyport-ai run explain < snippet.txt
 busyport-ai run changelog --range v1.2.0..HEAD
 busyport-ai run commit
 busyport-ai run improve-english < draft.md
+busyport-ai run custom --prompt "Explain this code in French" < main.c
 ```
+
+`--prompt` can appear in shell history and process listings. To keep it out
+of command arguments, use `busyport-ai run custom --prompt-stdin < request.txt`
+with the instruction on the first line and the selection on subsequent lines.
+The input limit applies to the combined JSON request.
 
 For code and writing actions, pass only the function or passage you want to
 send. Git actions use the current directory or `--cwd DIR`. `changelog` defaults to the

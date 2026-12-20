@@ -319,6 +319,10 @@ def parse_args():
     run.add_argument("id")
     run.add_argument("--cwd", type=Path)
     run.add_argument("--range")
+    prompts = run.add_mutually_exclusive_group()
+    prompts.add_argument("--prompt", help="instruction for the custom action")
+    prompts.add_argument("--prompt-stdin", action="store_true",
+                         help="read the custom instruction from the first line of stdin")
     run.add_argument("--stat", action="store_true")
     run.add_argument("--include-merges", action="store_true")
     run.add_argument("--timeout", type=positive_int, metavar="SECONDS")
@@ -369,6 +373,11 @@ def main():
     if action is None:
         raise ActionError("Unknown action. Use busyport-ai list.")
     context_type = action["context"]
+    if args.id == "custom":
+        if not args.prompt_stdin and not (args.prompt or "").strip():
+            raise ActionError("Custom Prompt requires a non-empty --prompt or --prompt-stdin.")
+    elif args.prompt is not None or args.prompt_stdin:
+        raise ActionError("--prompt and --prompt-stdin require the custom action.")
     if context_type != "git_commit_range" and (args.range is not None or args.stat or args.include_merges):
         raise ActionError("--range, --stat and --include-merges require a Git commit range action.")
     limit = configured_int("BUSYPORT_AI_MAX_INPUT_BYTES", args.max_input_bytes, DEFAULT_LIMIT)
@@ -381,10 +390,19 @@ def main():
                 raise ActionError("No source context. Pipe the code or text to stdin.")
             context = limited_read(sys.stdin.buffer, limit)
         try:
-            has_text = bool(context.decode("utf-8").strip())
+            text = context.decode("utf-8")
+            if args.id == "custom":
+                prompt = args.prompt
+                if args.prompt_stdin:
+                    prompt, _, text = text.partition("\n")
+                if not prompt.strip():
+                    raise ActionError("The custom prompt is empty.")
+                context = json.dumps({"prompt": prompt, "selection": text}, ensure_ascii=False).encode("utf-8")
+                if len(context) > limit:
+                    raise ActionError(f"Custom prompt and selection exceed the {limit}-byte limit.")
         except UnicodeError:
             raise ActionError("The context must be valid UTF-8.") from None
-        if not has_text:
+        if not text.strip():
             raise ActionError("The input context is empty.")
         output = generate(action["role"], context)
     print(validated_output(output, action["validation"]))

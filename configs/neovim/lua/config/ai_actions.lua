@@ -168,7 +168,10 @@ local function generate(request, action, input, range)
     args[#args + 1] = "--range=" .. range
   end
   local detail = context_labels[action.context]
-  if range then
+  if action.id == "custom" then
+    args[#args + 1] = "--prompt-stdin"
+    detail = "your prompt and the selected text"
+  elseif range then
     detail = detail .. " (" .. range .. ")"
   elseif action.context == "selection_or_function" and request.selection then
     detail = "the selected code"
@@ -292,6 +295,19 @@ local function start(request, action)
     end
   end
   active[request.buf] = request
+  if action.id == "custom" then
+    vim.ui.input({ prompt = "Custom Prompt: " }, function(prompt)
+      if active[request.buf] ~= request then
+        return
+      end
+      if not prompt or vim.trim(prompt) == "" then
+        clear(request)
+        return
+      end
+      generate(request, action, prompt .. "\n" .. input)
+    end)
+    return
+  end
   generate(request, action, input)
 end
 

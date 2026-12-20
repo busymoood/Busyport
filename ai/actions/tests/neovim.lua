@@ -251,6 +251,38 @@ equal({ prose[1], prose[2] }, vim.fn.readfile(data .. "stdin"))
 equal({ "We use it. It works.", prose[2] }, lines(api.nvim_get_current_buf()))
 equal(prose, lines(buf))
 
+-- Custom instructions are optional to submit, but a selection is required.
+buf = source("text", { "abc def", "private" })
+local before = requests()
+vim.cmd("AIAction custom")
+wait_message("Select text or provide a line range")
+local prompted = false
+vim.ui.input = function(_, callback)
+  callback(nil)
+  prompted = true
+end
+vim.cmd("1AIAction custom")
+wait_for(function() return prompted end, "Expected custom prompt for a range")
+equal(before, requests())
+
+vim.ui.select = function(items, _, callback)
+  local custom = vim.iter(items):find(function(item) return item.id == "custom" end)
+  assert(custom, "Expected Custom Prompt in the selection picker")
+  callback(custom)
+end
+vim.ui.input = function(_, callback)
+  callback("Résume en français")
+end
+vim.env.AI_TEST_OUTPUT = "Résumé."
+api.nvim_feedkeys("v2l aa", "xt", false)
+wait_for(function()
+  return api.nvim_get_current_buf() ~= buf and vim.bo.filetype == "markdown"
+end, "Expected a custom Markdown draft")
+equal(before + 1, requests())
+equal({ prompt = "Résume en français", selection = "abc" }, vim.json.decode(vim.fn.readfile(data .. "stdin")[1]))
+equal({ "Résumé." }, lines(api.nvim_get_current_buf()))
+equal({ "abc def", "private" }, lines(buf))
+
 -- The changelog asks for a range and opens a draft that :write can save.
 vim.fn.writefile({ "Original changelog" }, "CHANGELOG.md")
 vim.ui.input = function(options, callback)
