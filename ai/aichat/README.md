@@ -1,22 +1,31 @@
 # AI Actions in Busyport
 
-The devbox uses [AIChat](https://github.com/sigoden/aichat) with
-[DeepSeek Flash](config.yaml) to draft commit messages, rewrite changelog
+The devbox uses [AIChat](https://github.com/sigoden/aichat) to draft commit messages, rewrite changelog
 entries, and improve technical English. In Neovim, [gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim)
 uses the [`gitcommit` role](roles/gitcommit.md) to format commit messages.
 
-## Set up your DeepSeek API key
+## Choose a provider and model
 
-For a key that survives container recreation, put `DEEPSEEK_API_KEY` in your
-[host `.ai.env` file](../../docs/ai.md) and load it
-when creating the container. AIChat, GitcommitAI, and changelog rewrites all
-use this one variable. The bundled config uses DeepSeek; supplying only
-`OPENAI_API_KEY` does not switch these tools to OpenAI.
+The [bundled configuration](config.yaml) defaults to DeepSeek Flash and
+also supports OpenAI, Claude and Gemini. Set the keys you need and one
+`AICHAT_MODEL` in your [host `.ai.env` file](../../docs/ai.md#choose-an-aichat-provider)
+and recreate the container to persist your choice.
+
+With the corresponding keys loaded, you can switch models inside the container:
+
+```sh
+# Override the default for a single request.
+aichat -m openai:gpt-6-luna "Explain git rebase"
+
+# Override it for one Busyport action.
+AICHAT_MODEL=gemini:gemini-3.8-flash busyport-ai run explain < snippet.txt
+```
 
 For a one-off session, run this in the devbox's zsh, then launch Git, Lazygit,
 or Neovim from that same shell so they inherit the key:
 
 ```zsh
+export AICHAT_MODEL=deepseek:deepseek-flash
 read -rs 'DEEPSEEK_API_KEY?DeepSeek API key: ' && export DEEPSEEK_API_KEY
 print
 ```
@@ -110,7 +119,7 @@ load prompts or action definitions from the open project.
 ## Rewrite changelog entries
 
 1. In LazyVim, open `CHANGELOG.md` and use `V` to select the draft entries.
-2. Press `<leader>cr`. AIChat sends the selected lines to DeepSeek using the
+2. Press `<leader>cr`. AIChat sends the selection to your provider using the
    [`changelog` role](roles/changelog.md).
 3. Review the diff, then press `Enter` to apply the rewrite or `q` to discard it.
 

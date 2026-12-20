@@ -18,6 +18,12 @@ local function equal(expected, actual)
   assert(vim.deep_equal(expected, actual), "Expected " .. vim.inspect(expected) .. ", got " .. vim.inspect(actual))
 end
 
+local commit_plugin = vim.env.AI_TEST_NVIM_RTP .. "/lua/plugins/gitcommitai.lua"
+equal({ "deepseek:deepseek-flash" }, dofile(commit_plugin)[1].opts.models)
+vim.env.AICHAT_MODEL = "openai:gpt-4o-mini"
+equal({ vim.env.AICHAT_MODEL }, dofile(commit_plugin)[1].opts.models)
+vim.env.AICHAT_MODEL = nil
+
 local function wait_for(condition, message)
   assert(vim.wait(5000, condition, 10), message .. "\n" .. table.concat(notices, "\n"))
 end
