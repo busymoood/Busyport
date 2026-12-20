@@ -166,6 +166,22 @@ class ActionsTest(unittest.TestCase):
                 process.kill()
                 process.communicate()
 
+    def test_model_override_reaches_aichat(self):
+        model = "openai:gpt-4o-mini"
+        result = self.run_ai("run", "explain", source="code", env={"AICHAT_MODEL": model})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads((self.data / "env").read_text())["AICHAT_MODEL"], model)
+
+    @unittest.skipUnless(shutil.which("aichat"), "AIChat is not installed")
+    def test_bundled_providers_offline(self):
+        env = {"HOME": str(self.home), "AICHAT_CONFIG_FILE": str(ROOT.parent / "aichat/config.yaml")}
+        binary = shutil.which("aichat")
+        info = subprocess.check_output([binary, "--info"], env=env, text=True)
+        self.assertEqual(info.splitlines()[0].split(), ["model", "deepseek:deepseek-flash"])
+        models = subprocess.check_output([binary, "--list-models"], env=env, text=True).splitlines()
+        for provider in ("deepseek", "openai", "claude", "gemini"):
+            self.assertTrue(any(model.startswith(provider + ":") for model in models), provider)
+
     def test_user_gitcommit_role_and_dotenv(self):
         self.init_repo()
         config = Path(self.env["AICHAT_CONFIG_DIR"])
@@ -188,6 +204,7 @@ class ActionsTest(unittest.TestCase):
         self.assertEqual(json.loads((self.data / "env").read_text()), {
             "AICHAT_SAVE": "false", "AICHAT_FUNCTION_CALLING": "false", "AICHAT_ENV_FILE": os.devnull,
             "AICHAT_LOG_LEVEL": "off", "AICHAT_CONFIG_DIR": str(config), "DEEPSEEK_API_KEY": "test-key",
+            "AICHAT_MODEL": None,
         })
 
     def test_changelog_and_git_failures(self):

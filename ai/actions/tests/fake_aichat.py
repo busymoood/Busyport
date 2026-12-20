@@ -17,7 +17,7 @@ with (capture / "requests").open("a") as calls:
 (capture / "env").write_text(json.dumps({
     key: os.environ.get(key)
     for key in ("AICHAT_SAVE", "AICHAT_FUNCTION_CALLING", "AICHAT_ENV_FILE", "AICHAT_LOG_LEVEL",
-                "AICHAT_CONFIG_DIR", "DEEPSEEK_API_KEY")
+                "AICHAT_CONFIG_DIR", "AICHAT_MODEL", "DEEPSEEK_API_KEY")
 }))
 (capture / "role").write_text(role_file.read_text())
 time.sleep(float(os.environ.get("AI_TEST_DELAY", "0")))
