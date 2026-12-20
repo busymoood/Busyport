@@ -1,0 +1,22 @@
+name: Refresh Docker images
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Update floating GHCR tags after validation
+        type: boolean
+        default: false
+
+jobs:
+  images:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-images.yml
+    with:
+      mode: refresh
+      publish: ${{ github.event_name == 'schedule' || inputs.publish }}

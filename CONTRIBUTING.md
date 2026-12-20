@@ -106,6 +106,20 @@ from `docker/Dockerfile` with `.` as the build context and verifies their
 - `.github/workflows/ci.yml`: checks on the development branch and `main`,
   package/checksum artifacts, and the disposable image tests. Artifacts last
   30 days.
+- `.github/workflows/refresh-images.yml`: rebuilds from `main` on Mondays
+  at 03:17 UTC. The schedule updates only `latest`, `main`, `notes`,
+  `notes-main`, `rust` and `rust-main`. It creates no Git tag or GitHub release.
+  For a manual check, select **Actions → Refresh Docker images → Run workflow**
+  on `main`. Leave **Update floating GHCR tags after validation** unchecked to
+  upload untagged candidates and test them without moving public tags.
+- `.github/workflows/docker-images.yml`: serializes release and refresh runs.
+  It runs CI, builds all profiles without cache on native AMD64 and ARM64
+  runners and runs the integration suite against the candidates by digest.
+  Check the job summaries for versions, digests and tags. A failed validation
+  blocks all tag updates. GHCR updates are sequential; if publication itself
+  fails, check for partially updated tags before retrying.
+  Test tag selection locally with `bash .github/scripts/test-promote-images.sh`
+  (requires Bash and jq; Docker is mocked).
 - `.github/workflows/release.yml`: runs only for tags `v*`. It accepts only a
   stable `cli/Cargo.toml` version that matches `v<version>` and is already on
   `main`. The workflow reruns CI, publishes Docker images automatically and

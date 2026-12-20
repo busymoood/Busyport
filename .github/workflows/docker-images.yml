@@ -1,0 +1,95 @@
+name: Build and verify Docker images
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        required: true
+        type: string
+      publish:
+        required: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: busyport-ghcr-images
+  cancel-in-progress: false
+
+env:
+  # Keep the historical GHCR package name across repository renames.
+  IMAGE: ghcr.io/busymoood/docker-ide
+  MODE: ${{ inputs.mode }}
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check publication mode and source
+        shell: bash
+        run: |
+          case "$MODE:$GITHUB_REF" in
+            refresh:refs/heads/main) ;;
+            release:refs/tags/v*) [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ;;
+            *) echo "::error::Invalid image mode or source ref"; exit 1 ;;
+          esac
+
+  checks:
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    with:
+      test_candidates_separately: true
+
+  native:
+    needs: checks
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    outputs:
+      amd64: ${{ steps.build.outputs.amd64 }}
+      arm64: ${{ steps.build.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker logout
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and pull untagged candidates by digest
+        id: build
+        run: bash .github/scripts/build-images.sh "${{ matrix.arch }}"
+      - uses: ./.github/actions/test-images
+
+  promote:
+    needs: native
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Verify multi-platform indexes and apply requested tags
+        env:
+          AMD64: ${{ needs.native.outputs.amd64 }}
+          ARM64: ${{ needs.native.outputs.arm64 }}
+          PUBLISH: ${{ inputs.publish }}
+        run: bash .github/scripts/promote-images.sh

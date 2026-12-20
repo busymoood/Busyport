@@ -98,6 +98,20 @@ earlier release with `BUSYGO_VERSION=v2.0.0` or restore a saved copy first.
 Upgrading the CLI changes only the executable. `busygo update` updates the
 container image.
 
+## Image updates
+
+The `latest`, `rust` and `notes` tags refresh on Mondays after successful
+tests. They can include changes from `main` since the last BusyGo release.
+Run `busygo update` to pull the selected image. Existing containers and
+persistent volumes are not changed by the weekly workflow.
+
+Rebuilds fetch the current Ubuntu 24.04 base, packages from the configured
+repositories, OpenCode V2 and the stable Rust toolchain where applicable.
+Pinned versions such as LazyGit and Neovim change only when their pins change
+in the repository. Existing Rust toolchain volumes can retain older versions.
+For reproducible Docker deployments, pin an image digest. Weekly refreshes
+leave release tags such as `v2.0.0`, `rust-v2.0.0` and `notes-v2.0.0` intact.
+
 ## Coming from v1?
 
 The v1 Bash launcher `script/busygo.sh` and v1 installer `script/install.sh`

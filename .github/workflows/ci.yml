@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      test_candidates_separately:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -21,7 +25,9 @@ jobs:
       - run: cargo audit
         working-directory: cli
       - name: Lint shell scripts
-        run: shellcheck install.sh tests/busygo/*.sh
+        run: shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh
+      - name: Check image publication policy without Docker
+        run: bash .github/scripts/test-promote-images.sh
 
   check:
     strategy:
@@ -113,7 +119,9 @@ jobs:
       - run: cargo +1.89.0 test --locked --manifest-path cli/Cargo.toml
 
   docker:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      !inputs.test_candidates_separately &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     needs: [checksums, msrv]
     strategy:
       fail-fast: false
@@ -123,34 +131,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          name: busygo-linux-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}.tar.gz
-          skip-decompress: true
-      - uses: actions/download-artifact@v8
-        with:
-          name: SHA256SUMS
-          skip-decompress: true
-      - name: Verify and extract the published candidate
-        run: |
-          sha256sum --check --ignore-missing SHA256SUMS
-          tar -xzf busygo-linux-*.tar.gz -C "$RUNNER_TEMP"
-          echo "BUSYGO_BIN=$RUNNER_TEMP/busygo" >> "$GITHUB_ENV"
       - name: Build all profiles locally on the native runner
         run: |
           repo=ghcr.io/busymoood/docker-ide
           docker build -f docker/Dockerfile --target ide -t "$repo:latest" .
           docker build -f docker/Dockerfile --target notes -t "$repo:notes" .
           docker build -f docker/Dockerfile --target rust -t "$repo:rust" .
-          for tag in latest rust; do
-            docker inspect --format '{{ index .Config.Labels "devcontainer.metadata" }}' "$repo:$tag" |
-              jq -e '.[0] | .remoteUser == "dev" and (.mounts | length >= 3)'
-          done
-      - name: Exercise IDE
-        run: bash tests/busygo/ide.sh
-      - name: Exercise Notes
-        if: ${{ !cancelled() }}
-        run: bash tests/busygo/test-busygo-note.sh
-      - name: Exercise Rust
-        if: ${{ !cancelled() }}
-        run: bash tests/busygo/test-busygo-rust.sh
+      - uses: ./.github/actions/test-images

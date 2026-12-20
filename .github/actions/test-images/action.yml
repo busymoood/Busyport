@@ -1,0 +1,43 @@
+name: Test native Busyport images
+description: Verify local Dev Container metadata and run integration tests with the packaged CLI
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: busygo-linux-${{ runner.arch == 'ARM64' && 'arm64' || 'amd64' }}.tar.gz
+        skip-decompress: true
+    - uses: actions/download-artifact@v8
+      with:
+        name: SHA256SUMS
+        skip-decompress: true
+    - name: Verify the native archive and Dev Container metadata
+      shell: bash
+      run: |
+        sha256sum --check --ignore-missing SHA256SUMS
+        tar -xzf busygo-linux-*.tar.gz -C "$RUNNER_TEMP"
+        echo "BUSYGO_BIN=$RUNNER_TEMP/busygo" >> "$GITHUB_ENV"
+        for tag in latest rust; do
+          docker inspect --format '{{ index .Config.Labels "devcontainer.metadata" }}' "ghcr.io/busymoood/docker-ide:$tag" |
+            jq -e --arg tag "$tag" '.[0] |
+              .remoteUser == "dev" and (.mounts | length >= 3) and
+              .containerEnv.SSH_AUTH_SOCK == "/tmp/ssh-agent.sock" and
+              .postStartCommand == "devbox-agent-relay start; onstart --no-shell" and
+              (.mounts | index("source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind") != null) and
+              ($tag != "rust" or (.mounts | contains([
+                "source=devbox-rust-toolchains,target=/home/dev/.rustup,type=volume",
+                "source=devbox-rust-registry,target=/home/dev/.cargo/registry,type=volume",
+                "source=devbox-rust-git,target=/home/dev/.cargo/git,type=volume"
+              ])))'
+        done
+    - name: Exercise IDE
+      shell: bash
+      run: bash tests/busygo/ide.sh
+    - name: Exercise Notes
+      shell: bash
+      if: ${{ !cancelled() }}
+      run: bash tests/busygo/test-busygo-note.sh
+    - name: Exercise Rust
+      shell: bash
+      if: ${{ !cancelled() }}
+      run: bash tests/busygo/test-busygo-rust.sh
