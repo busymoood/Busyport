@@ -5,9 +5,9 @@ on:
     branches: [feat/busygo-rust, main]
   pull_request:
   workflow_dispatch:
-  workflow_call:
     inputs:
-      test_candidates_separately:
+      preview:
+        description: Build, test and publish GHCR preview tags (dev/jfi only)
         type: boolean
         default: false
 
@@ -15,126 +15,16 @@ permissions:
   contents: read
 
 jobs:
-  audit:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2
-        with:
-          tool: cargo-audit
-      - run: cargo audit
-        working-directory: cli
-      - name: Lint shell scripts
-        run: shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh
-      - name: Check image publication policy without Docker
-        run: bash .github/scripts/test-promote-images.sh
+  checks:
+    if: github.event_name != 'workflow_dispatch' || github.ref != 'refs/heads/dev/jfi' || !inputs.preview
+    uses: ./.github/workflows/checks.yml
 
-  check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Check Rust CLI
-        working-directory: cli
-        run: |
-          rustup toolchain install stable --profile minimal --component rustfmt,clippy
-          cargo +stable fmt --check
-          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
-          cargo +stable test --locked --release
-          RUSTDOCFLAGS="-D warnings" cargo +stable doc --no-deps --document-private-items --locked
-          cargo +stable build --locked --release
-      - name: Package the native executable
-        id: package
-        run: |
-          case "$(uname -s)-$(uname -m)" in
-            Darwin-arm64) target=macos-arm64 ;;
-            Linux-x86_64) target=linux-amd64 ;;
-            Linux-aarch64) target=linux-arm64 ;;
-            *) echo "Unsupported runner architecture" >&2; exit 1 ;;
-          esac
-          archive="busygo-$target.tar.gz"
-          tar -czf "$archive" -C cli/target/release busygo
-          tar -xzf "$archive" -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/busygo" --version
-          "$RUNNER_TEMP/busygo" help
-          test_home=$(mktemp -d)
-          HOME="$test_home" "$RUNNER_TEMP/busygo" config init </dev/null
-          HOME="$test_home" "$RUNNER_TEMP/busygo" config | grep -Fx "DEVBOX_WORKSPACE=$test_home/devbox/workspaces"
-          test -d "$test_home/devbox/workspaces"
-          test -f "$test_home/.config/devbox/.ai.env"
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
-          echo "target=$target" >> "$GITHUB_OUTPUT"
-      - name: Test install.sh with the packaged archive
-        env:
-          ARCHIVE: ${{ steps.package.outputs.archive }}
-          TARGET: ${{ steps.package.outputs.target }}
-        run: |
-          release="$RUNNER_TEMP/release-$TARGET"
-          mkdir -p "$release"
-          cp "$ARCHIVE" "$release/"
-          if command -v sha256sum >/dev/null 2>&1; then
-            (cd "$release" && sha256sum "$ARCHIVE" > SHA256SUMS)
-          else
-            (cd "$release" && shasum -a 256 "$ARCHIVE" > SHA256SUMS)
-          fi
-          BUSYGO_RELEASE_BASE="file://$release" BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" \
-            sh install.sh
-          expected="busygo $(awk -F'"' '/^version =/ { print $2; exit }' cli/Cargo.toml)"
-          test "$("$RUNNER_TEMP/installed-bin/busygo" --version)" = "$expected"
-      - uses: actions/upload-artifact@v7
-        with:
-          path: ${{ steps.package.outputs.archive }}
-          archive: false
-          if-no-files-found: error
-          retention-days: 30
-
-  checksums:
-    needs: check
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: busygo-*.tar.gz
-          merge-multiple: true
-          skip-decompress: true
-      - name: Generate SHA-256 manifest
-        run: |
-          sha256sum busygo-{linux-amd64,linux-arm64,macos-arm64}.tar.gz > SHA256SUMS
-          sha256sum --check SHA256SUMS
-      - uses: actions/upload-artifact@v7
-        with:
-          path: SHA256SUMS
-          archive: false
-          if-no-files-found: error
-          retention-days: 30
-
-  msrv:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - run: rustup toolchain install 1.89.0 --profile minimal
-      - run: cargo +1.89.0 test --locked --manifest-path cli/Cargo.toml
-
-  docker:
-    if: >-
-      !inputs.test_candidates_separately &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    needs: [checksums, msrv]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-      - name: Build all profiles locally on the native runner
-        run: |
-          repo=ghcr.io/busymoood/docker-ide
-          docker build -f docker/Dockerfile --target ide -t "$repo:latest" .
-          docker build -f docker/Dockerfile --target notes -t "$repo:notes" .
-          docker build -f docker/Dockerfile --target rust -t "$repo:rust" .
-      - uses: ./.github/actions/test-images
+  preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/jfi' && inputs.preview
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/docker-images.yml
+    with:
+      mode: preview
+      publish: true

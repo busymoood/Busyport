@@ -43,7 +43,8 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 | `tests/docker/` | Lua image checks mounted during builds |
 | `docs/` | User guides, architecture and migration notes |
 | `site/` | Static landing page deployed to GitHub Pages |
-| `.github/workflows/ci.yml` | Checks, release artifacts and Docker integration on the development branch/PRs/main |
+| `.github/workflows/ci.yml` | CI entry point and manual image previews |
+| `.github/workflows/checks.yml` | Shared checks, release artifacts and Docker integration |
 | `.github/workflows/release.yml` | Stable `v*` tag validation, image publication and GitHub release |
 | `.github/workflows/refresh-images.yml` | Weekly and manual refreshes from `main` |
 | `.github/workflows/docker-images.yml` | Shared native builds, candidate tests and GHCR tag promotion |
@@ -117,6 +118,7 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
 - Weekly refreshes (Monday 03:17 UTC) update only floating image tags after
   tests on both architectures. Manual refreshes default to testing untagged
   GHCR candidates. Release and refresh runs share a concurrency group.
+  Manual previews publish only `preview-ide`, `preview-notes` and `preview-rust`.
 - CI runs on changes to `feat/busygo-rust` and `main`, pull requests and
   manual dispatch; it uploads 30-day binary artifacts and checks Linux
   AMD64/ARM64 images. `release.yml` runs only on stable `v*` tags whose

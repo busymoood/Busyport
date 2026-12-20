@@ -4,7 +4,7 @@ set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export RUNNER_TEMP=$tmp GITHUB_STEP_SUMMARY=$tmp/summary IMAGE=example.invalid/test
-export GITHUB_SHA=abcdef1234567890
+export GITHUB_SHA=abcdef1234567890 GITHUB_EVENT_NAME=workflow_dispatch
 export AMD64 ARM64
 AMD64=$(jq -cn '{ide:"a",notes:"b",rust:"c"} | map_values("sha256:" + (. * 64))')
 ARM64=$(jq -cn '{ide:"d",notes:"e",rust:"f"} | map_values("sha256:" + (. * 64))')
@@ -32,6 +32,12 @@ run() {
     bash .github/scripts/promote-images.sh
 }
 
+if GITHUB_EVENT_NAME=push run preview refs/heads/dev/jfi true; then exit 1; fi
+test ! -s "$tmp/tags"
+run preview refs/heads/dev/jfi false
+test ! -s "$tmp/tags"
+run preview refs/heads/dev/jfi true
+diff -u <(printf '%s\n' preview-ide preview-notes preview-rust) "$tmp/tags"
 run refresh refs/heads/main false
 test ! -s "$tmp/tags"
 run refresh refs/heads/main true
@@ -40,9 +46,16 @@ run release refs/tags/v2.1.3 true
 diff -u <(printf '%s\n' latest main v2.1.3 sha-abcdef1 2.1.3 2.1 2 \
   notes notes-main notes-v2.1.3 notes-sha-abcdef1 \
   rust rust-main rust-v2.1.3 rust-sha-abcdef1) "$tmp/tags"
+if run preview refs/heads/main true; then exit 1; fi
+if run preview refs/heads/feature true; then exit 1; fi
+if run preview refs/tags/v2.1.3 true; then exit 1; fi
+if run refresh refs/heads/dev/jfi true; then exit 1; fi
+if run release refs/heads/dev/jfi true; then exit 1; fi
 if run refresh refs/heads/feature true; then exit 1; fi
 if run release refs/heads/main true; then exit 1; fi
 if run unknown refs/heads/main true; then exit 1; fi
 ARM64=$(jq -c 'del(.rust)' <<< "$ARM64")
+if run preview refs/heads/dev/jfi true; then exit 1; fi
+test ! -s "$tmp/tags"
 if run refresh refs/heads/main true; then exit 1; fi
 test ! -s "$tmp/tags"

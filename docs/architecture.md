@@ -15,10 +15,11 @@ their Dev Container metadata, tool configs and entrypoint. Docker seeds named
 volumes on first use. The per-container OpenCode state volume is separate
 from persistent sessions under `~/.local/share`. See [storage](security.md).
 
-Releases and weekly refreshes share a [publication workflow](../.github/workflows/docker-images.yml).
+Releases, weekly refreshes and previews share a [publication workflow](../.github/workflows/docker-images.yml).
 Native AMD64 and ARM64 runners upload candidates by digest. Each Rust build
 uses the corresponding IDE digest. The runners pull those same candidates
 for integration tests before the workflow assembles multi-platform indexes.
+Manual previews update only `preview-ide`, `preview-notes` and `preview-rust`.
 Only releases update version and Git SHA tags. See the
 [publication procedure](../CONTRIBUTING.md#workflows-and-releases).
 
