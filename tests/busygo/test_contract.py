@@ -419,6 +419,17 @@ class Contract(unittest.TestCase):
                 ])
                 self.check_cli([action], steps, out=f"Started devbox with {IDE}.\n")
 
+    def test_edited_mounts_are_validated_before_replacement(self):
+        del self.env["DEVBOX_WORKSPACE"]
+        self.config.write_text("DEVBOX_WORKSPACE=projects\n")
+        steps = [lookup(), inspect("Config.Image", IDE), docker("pull", f"{REPO}:main")]
+        self.check_cli(["switch", "main"], steps, code=1,
+                       err="Error: expected an absolute path: projects\n")
+        self.env["DEVBOX_WORKSPACE"] = self.workspace
+        self.env["DEVBOX_HOST_HOME"] = "/bad:path"
+        self.check_cli(["switch", "main"], steps, code=1,
+                       err="Error: expected a path without colons or line breaks.\n")
+
     def test_invalid_settings_do_not_stop_current_container(self):
         self.env_file.unlink()
         self.check_cli(["switch", "main"], [

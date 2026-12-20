@@ -42,6 +42,24 @@ pub(crate) struct Config<'a> {
     values: HashMap<OsString, PathBuf>,
 }
 
+/// Validate the literal paths used in IDE and Rust settings and Docker `-v` arguments.
+pub(crate) fn validate_path(path: &Path) -> Result<()> {
+    ensure!(
+        path.is_absolute(),
+        "expected an absolute path: {}",
+        path.display()
+    );
+    ensure!(
+        !path
+            .as_os_str()
+            .as_bytes()
+            .iter()
+            .any(|b| matches!(b, b':' | b'\n' | b'\r')),
+        "expected a path without colons or line breaks."
+    );
+    Ok(())
+}
+
 impl<'a> Config<'a> {
     /// Reads the configuration file from `home/.config/devbox/config`.
     ///
@@ -290,19 +308,7 @@ impl<'a> Config<'a> {
         let share = self.share();
         let env_file = self.env_file();
         for path in [&workspace, &share, &env_file] {
-            ensure!(
-                path.is_absolute(),
-                "expected an absolute path: {}",
-                path.display()
-            );
-            ensure!(
-                !path
-                    .as_os_str()
-                    .as_bytes()
-                    .iter()
-                    .any(|b| matches!(b, b':' | b'\n' | b'\r')),
-                "expected a path without colons or line breaks."
-            );
+            validate_path(path)?;
         }
         if self.get(ENV_FILE).is_none() {
             match OpenOptions::new()
