@@ -121,6 +121,8 @@ class Contract(unittest.TestCase):
         for args, message in (
             (["start", "extra"], "the start command does not accept arguments."),
             (["switch", "rust-v1.4.0"], "use busygo rust to run the dedicated Rust image."),
+            (["switch", "preview-rust"], "use busygo rust to run the dedicated Rust image."),
+            (["switch", "preview-notes"], "use busygo note to run the dedicated notes image."),
             (["note", "switch", "latest"], "use busygo note to run the dedicated notes image."),
             (["uninstall", "--force"], "unknown uninstall option: --force"),
         ):
@@ -412,8 +414,8 @@ class Contract(unittest.TestCase):
         ], code=1, err=f"Error: environment file not found or unreadable: {self.env_file}\n")
 
     def test_switch_removes_old_container_only_after_start(self):
-        image = f"{REPO}:dev-jfi"
-        self.check_cli(["switch", "dev-jfi"], [
+        image = f"{REPO}:preview-ide"
+        self.check_cli(["switch", "preview-ide"], [
             lookup(), inspect("Config.Image", IDE), docker("pull", image),
             inspect("State.Running", "true"), docker("stop", OLD),
             docker("rename", OLD, BACKUP), create("devbox", self.ide_mounts(), image, out=NEW),
