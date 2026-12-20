@@ -46,16 +46,21 @@ fn lock(home: &Path) -> Result<File> {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
-        .create(&dir)?;
+        .create(&dir)
+        .with_context(|| format!("creating {}", dir.display()))?;
+    let path = dir.join("busygo.lock");
     let file = OpenOptions::new()
         .append(true)
         .create(true)
         .mode(0o600)
-        .open(dir.join("busygo.lock"))?;
+        .open(&path)
+        .with_context(|| format!("opening {}", path.display()))?;
     match file.try_lock() {
         Ok(()) => Ok(file),
         Err(fs::TryLockError::WouldBlock) => bail!("another command is already running."),
-        Err(fs::TryLockError::Error(err)) => Err(err.into()),
+        Err(fs::TryLockError::Error(err)) => {
+            Err(err).with_context(|| format!("locking {}", path.display()))
+        }
     }
 }
 
