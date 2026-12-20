@@ -45,6 +45,8 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 | `site/` | Static landing page deployed to GitHub Pages |
 | `.github/workflows/ci.yml` | Checks, release artifacts and Docker integration on the development branch/PRs/main |
 | `.github/workflows/release.yml` | Stable `v*` tag validation, image publication and GitHub release |
+| `.github/workflows/refresh-images.yml` | Weekly and manual refreshes from `main` |
+| `.github/workflows/docker-images.yml` | Shared native builds, candidate tests and GHCR tag promotion |
 | `.github/workflows/pages.yml` | Deploy `site/` from `main` |
 | `.devcontainer/` | Dogfooding dev container based on the pinned published image |
 | `.opencode/devbox-install-agents.md` | Runbook to copy into another repository for devcontainer setup |
@@ -112,6 +114,9 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
 - `tests/busygo/ide.sh` and the note/rust integration scripts are only for
   disposable Linux Docker runners (CI builds the images there). Never run them
   against a personal Docker environment.
+- Weekly refreshes (Monday 03:17 UTC) update only floating image tags after
+  tests on both architectures. Manual refreshes default to testing untagged
+  GHCR candidates. Release and refresh runs share a concurrency group.
 - CI runs on changes to `feat/busygo-rust` and `main`, pull requests and
   manual dispatch; it uploads 30-day binary artifacts and checks Linux
   AMD64/ARM64 images. `release.yml` runs only on stable `v*` tags whose

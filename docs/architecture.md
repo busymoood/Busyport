@@ -15,6 +15,13 @@ their Dev Container metadata, tool configs and entrypoint. Docker seeds named
 volumes on first use. The per-container OpenCode state volume is separate
 from persistent sessions under `~/.local/share`. See [storage](security.md).
 
+Releases and weekly refreshes share a [publication workflow](../.github/workflows/docker-images.yml).
+Native AMD64 and ARM64 runners upload candidates by digest. Each Rust build
+uses the corresponding IDE digest. The runners pull those same candidates
+for integration tests before the workflow assembles multi-platform indexes.
+Only releases update version and Git SHA tags. See the
+[publication procedure](../CONTRIBUTING.md#workflows-and-releases).
+
 BusyGo serializes changes with `~/.config/devbox/busygo.lock`. On replacement
 it validates settings, stops and renames the old container, and starts the
 new one before removing the backup. If creation or startup fails it attempts

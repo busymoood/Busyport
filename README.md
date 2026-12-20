@@ -55,6 +55,9 @@ Edits there change the files on your computer. Type `exit` to leave the shell.
 | `busygo config` | Show paths |
 | `busygo help` | List commands |
 
+The default images also refresh weekly from `main`. Run `busygo update` to
+pick up changes between releases. See [image updates](docs/installation.md#image-updates).
+
 The IDE and Rust profiles can control Docker on your host. Run trusted code only.
 
 [Guides](docs/README.md) · [Troubleshooting](docs/troubleshooting.md) · [Contributing](CONTRIBUTING.md)
