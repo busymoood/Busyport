@@ -110,6 +110,29 @@ local row = vim.fn.line(".")
 assert(vim.fn.synconcealed(row, 3)[1] == 1, "Wiki target should be hidden")
 assert(vim.fn.synconcealed(row, 19)[1] == 0, "Alias should be visible")
 vim.cmd.write()
+-- Follow the alias while another Neovim owns the destination's swap.
+local owner = vim.fn.jobstart({ vim.v.progpath, "--embed", "-u", "NONE", "-i", "NONE" }, { rpc = true })
+vim.rpcrequest(owner, "nvim_command", "edit " .. vim.fn.fnameescape(apartment))
+vim.rpcrequest(owner, "nvim_command", "normal! GoUnsaved")
+vim.rpcrequest(owner, "nvim_command", "preserve")
+local confirm = vim.fn.confirm
+local options
+vim.fn.confirm = function(_, buttons, default)
+  options = { buttons, default }
+  return 0 -- Escape
+end
+assert(vim.fn.search("1796241944-GLZV", "w") > 0)
+vim.cmd("Obsidian follow_link")
+assert(vim.wait(3000, function() return options ~= nil end), "Missing swap dialog")
+assert(vim.deep_equal(options, { "&Cancel\n&Open read-only", 1 }))
+assert(vim.api.nvim_buf_get_name(0) == path, "Cancel should keep the source note open")
+vim.fn.confirm = function() return 2 end
+vim.cmd.edit(apartment)
+assert(vim.bo.readonly)
+vim.cmd.bwipeout()
+vim.fn.confirm = confirm
+vim.rpcnotify(owner, "nvim_command", "qa!")
+assert(vim.fn.jobwait({ owner }, 3000)[1] == 0)
 vim.cmd.edit(apartment)
 local backlinks = require("obsidian.api").current_note(0):backlinks()
 assert(#backlinks == 1 and tostring(backlinks[1].path) == path, "Missing backlink")
