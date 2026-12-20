@@ -100,11 +100,11 @@ tar -xzf "$tmp/$archive" -C "$tmp" || fail "could not extract $archive."
 mkdir -p "$install_dir" || fail "could not create $install_dir."
 staged="$install_dir/.busygo.$$"
 install -m 755 "$tmp/busygo" "$staged" || fail "could not install into $install_dir."
+installed=$("$staged" --version) || fail "the downloaded binary cannot run on this system."
 mv -f "$staged" "$install_dir/busygo" || fail "could not install into $install_dir."
 staged=
 
 binary="$install_dir/busygo"
-installed=$("$binary" --version)
 printf 'Installed %s at %s\n' "$installed" "$binary"
 
 case ":${PATH:-}:" in
