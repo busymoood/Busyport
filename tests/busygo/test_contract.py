@@ -328,11 +328,11 @@ class Contract(unittest.TestCase):
     def test_notes_prompt_is_interactive_and_saves_only_the_directory(self):
         self.check_cli(["note", "start"], [lookup("devbox-note", "")], code=1,
                        err="Error: set DEVBOX_NOTES_WORKSPACE to your notes directory.\n")
-        vault = str(self.home / "my notes")
+        vault = str(self.home / 'my notes, "archive"')
         Path(vault).mkdir()
         self.config.write_text("DEVBOX_WORKSPACE=/keep\n")
         mounts = ["-v", "devbox-note-local:/home/dev/.local",
-                  "--mount", f"type=bind,source={vault},target=/notes"]
+                  "--mount", f'type=bind,"source={self.home}/my notes, ""archive""",target=/notes']
         image = f"{REPO}:notes"
         self.check_cli(["note", "start"], [
             lookup("devbox-note", ""), docker("image", "inspect", image),

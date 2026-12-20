@@ -10,7 +10,7 @@ use std::env;
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, IsTerminal, Write};
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -250,8 +250,26 @@ impl Settings {
 /// retains spaces or other literal characters in the host path without shell
 /// quoting.
 fn mount(cmd: &mut Command, source: &Path, target: &str) {
-    let mut value = OsString::from("type=bind,source=");
-    value.push(source);
+    let mut value = OsString::from("type=bind,");
+    let bytes = source.as_os_str().as_bytes();
+    // Docker parses --mount as CSV. Quote the entire source field, including its key.
+    if bytes
+        .iter()
+        .any(|b| matches!(b, b',' | b'"' | b'\n' | b'\r'))
+    {
+        let mut field = b"\"source=".to_vec();
+        for &byte in bytes {
+            if byte == b'"' {
+                field.push(b'"');
+            }
+            field.push(byte);
+        }
+        field.push(b'"');
+        value.push(OsString::from_vec(field));
+    } else {
+        value.push("source=");
+        value.push(source);
+    }
     value.push(",target=");
     value.push(target);
     cmd.arg("--mount").arg(value);

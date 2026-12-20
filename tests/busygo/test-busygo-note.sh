@@ -19,7 +19,7 @@ cleanup() {
 trap cleanup EXIT
 export HOME="$tmp" DEVBOX_ENV_FILE="$tmp/missing"
 unset SSH_AUTH_SOCK DEVBOX_NOTES_WORKSPACE DEVBOX_SSH_AGENT
-vault="$tmp/my notes"
+vault="$tmp/my notes, \"archive\""
 mkdir -p "$vault" "$HOME/.config/devbox"
 chmod 1777 "$vault"
 printf 'DEVBOX_WORKSPACE=/unused\n' > "$HOME/.config/devbox/config"
