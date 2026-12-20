@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2026-12-20
+
+### Added
+- Add a custom prompt AI action across the CLI and Neovim, including `--prompt`, `--prompt-stdin`, empty-prompt and size-limit validation, JSON prompt/selection submission, a one-line Neovim instruction prompt with Markdown response buffer, and documentation/tests. (51d300d)
+- Add multi-provider AIChat support for OpenAI, Claude, and Gemini via `AICHAT_MODEL`, with Neovim GitcommitAI updates, tests, and documentation. (acf9cd5)
+- Embed the Busyport demo in the site and publish it with GitHub Pages. (e8a3c6c)
+- Add a shared CI workflow for native AMD64/ARM64 builds, candidate tests, and GHCR tag promotion, plus a weekly/manual floating-tag refresh workflow, a reusable image-testing composite action, publication-policy tests, GitHub-script linting, and refreshed image-workflow documentation. (fb0034c)
+- Add `workflow_dispatch` image preview mode for `dev`/`jfi` that publishes and verifies `preview-ide`, `preview-notes`, and `preview-rust` tags on both architectures using a separate concurrency group. (1f51fa5)
+- Add comparison and roadmap documentation. (b6b9a5a)
+
+### Changed
+- Distinguish Actions artifact retention from GHCR preview tags and link preview builds across branches in the documentation. (4fba63b, dff55de)
+- Describe the Notes shell and editor startup in the documentation. (31389eb)
+- Restore Git identity environment examples. (d0accef)
+- Split shared CI checks into `checks.yml`. (1f51fa5)
+- Update the release workflow to use the shared image-publication workflow. (fb0034c)
+- Change release creation to produce a manually curated draft GitHub release containing the three archives, `SHA256SUMS`, and `install.sh`; publishing now requires manual changelog curation. (578bdcd)
+- Bump the Rust IDE devcontainer image to v2.0.0. (02709c2)
+- Simplify the site page title to `Busyport`. (9472c73)
+
+### Fixed
+- Add configuration paths to CLI filesystem errors and identify the failing lock path. (79bad1a, 4c742d3)
+- Reject existing releases and drafts before publishing images. (40b1ee0)
+- Clean up anonymous state only for recognized Docker mounts. (1b8df74)
+- Quote special characters in Docker bind-mount fields. (9686936)
+- Validate configured paths before container replacement. (014a15c)
+- Report unsupported AI numeric limits without tracebacks. (c4c01a4)
+- Verify the staged binary before replacing an existing installation. (572d56e)
+- Reject empty or relative HOME directories. (b78a884)
+- Propagate image-inspection failures during recreate. (33d82d5)
+- Reject dedicated preview images in IDE switch. (8ccc51e)
+- Keep Markdown code fences visible in Neovim Notes by removing conceal directives from fenced code blocks while preserving inline-link concealment, with tests for fence visibility and yanked text. (fb24854)
+
+### Security
+- Lint Docker and Dev Container scripts with ShellCheck. (f9694a7)
+
 ## [2.0.0] - 2026-12-19
 
 ### Added
