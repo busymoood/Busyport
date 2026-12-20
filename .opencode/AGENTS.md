@@ -100,7 +100,8 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
   the Supermaven state path, seeds GitHub's host key, detects the forwarded
   agent (with relay retry), mirrors the Docker socket GID and sets the shell
   and Git editor. `onstart --no-shell` skips the interactive shell.
-- Notes uses `/usr/local/bin/notes-entrypoint` and starts Neovim directly.
+- Notes uses `/usr/local/bin/notes-entrypoint`. `busygo note` opens Zsh in
+  `/notes`; run `nvim` there to start Neovim.
 - BusyGo runs on the host and uses the Docker CLI. It validates host paths
   before stopping an existing container and serializes mutations through
   `~/.config/devbox/busygo.lock`. Replacement keeps a named backup until the
