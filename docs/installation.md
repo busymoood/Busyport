@@ -124,16 +124,36 @@ modifying containers.
 
 ## Preview builds
 
-For a change that has not been released yet, sign in to GitHub and open a
-successful
-[Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml)
-for the branch or pull request you want to test.
-Scroll to **Artifacts**. GitHub Actions keeps the BusyGo archives and
-`SHA256SUMS` for 30 days. The GHCR tags `preview-ide`, `preview-notes` and
-`preview-rust` move when maintainers publish new preview images. The artifact
-retention period applies only to the downloads in GitHub Actions.
-`install.sh` only downloads published releases; use the manual installation
-instructions above for preview artifacts.
+### Install the preview CLI
+
+1. Sign in to GitHub and open a successful [Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml) for your branch (e.g. `dev/jfi`).
+2. Under **Artifacts**, save `SHA256SUMS` and [your platform's archive](#manual-installation) to `~/Downloads`. Keep the `.tar.gz` intact. Artifacts expire after 30 days.
+3. From the Busyport repository root on your host, verify and install both downloads with:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/busymoood/Busyport/<preview-branch>/install.sh \
+  | BUSYGO_RELEASE_BASE="file://$HOME/Downloads" sh
+```
+
+### Try the preview IDE image
+
+Save your work before switching images. This step is independent of the CLI upgrade.
+
+```sh
+busygo switch preview-ide
+busygo status
+```
+
+### Return to stable
+
+```sh
+# IDE image
+busygo switch latest
+
+# BusyGo CLI
+curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh
+busygo --version
+```
 
 ## First launch
 
