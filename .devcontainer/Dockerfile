@@ -2,6 +2,10 @@
 FROM ghcr.io/busymoood/docker-ide:rust-v2.0.0@sha256:b39bfafc041e21fa57490d420e9cc5178292c4bbee0d1de283ad1ff7e1cb6f02
 
 USER root
+# The pinned base predates Codex.
+RUN --mount=type=bind,source=docker/tools/install-codex.sh,target=/tmp/install-codex.sh \
+    sh /tmp/install-codex.sh
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends shellcheck shfmt pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -17,4 +21,4 @@ USER dev
 RUN rustup component add llvm-tools-preview
 RUN --network=none cargo nextest --version && cargo audit --version \
     && cargo deny --version && cargo llvm-cov --version \
-    && shellcheck --version && shfmt --version
+    && shellcheck --version && shfmt --version && codex --version

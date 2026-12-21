@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/img/logo.png" width="100" alt="">
   <h1>Busyport</h1>
-  <p>A Docker workspace with Neovim, tmux, Zsh, Lazygit and OpenCode.</p>
+  <p>A Docker workspace with Neovim, tmux, Zsh, Lazygit, OpenCode and Codex CLI.</p>
 </div>
 
 I made it because I didn't find any suitable solution for myself. But you can check [COMPARISON.md](docs/COMPARISON.md) to see what else exists.

@@ -289,6 +289,10 @@ RUN set -eux; \
 COPY docker/entrypoints/onstart.sh /tmp/onstart.sh
 RUN install -m 0755 /tmp/onstart.sh /usr/local/bin/onstart && rm /tmp/onstart.sh
 
+# Keep Codex outside the persistent ~/.local volume.
+RUN --mount=type=bind,source=docker/tools/install-codex.sh,target=/tmp/install-codex.sh \
+    sh /tmp/install-codex.sh
+
 # Copy only the versioned AIChat files; credentials are supplied at runtime.
 COPY ai/aichat/config.yaml /opt/devbox-config/aichat/config.yaml
 COPY ai/aichat/roles/gitcommit.md ai/aichat/roles/changelog.md ai/aichat/roles/busyport-*.md /opt/devbox-config/aichat/roles/
@@ -302,6 +306,7 @@ RUN chmod 0755 /opt/devbox-config/ai-actions/busyport-ai \
     && ln -s /opt/devbox-config/ai-actions/busyport-ai /usr/local/bin/busyport-ai
 
 USER dev
+RUN --network=none codex --version
 RUN --network=none --mount=type=bind,source=ai/actions/tests,target=/opt/devbox-config/ai-actions/tests \
     busyport-ai doctor \
     && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s /opt/devbox-config/ai-actions/tests -v

@@ -35,7 +35,7 @@ formatting, tests or debugging work out of the box.
 | Neovim | Curated LazyVim setup | Optional Neovim with optional LazyVim starter | Configured Neovim with LSP, DAP and Treesitter | Choice including LazyVim, AstroNvim and NvChad |
 | Language coverage | General IDE plus dedicated Rust image with rust-analyzer, Clippy and rustfmt | Selectable Node.js, Python, Go, .NET and Rust SDKs | Go workflow and Node.js included | Depends on editor setup and installed tools |
 | Terminal and Git | Zsh, tmux, Lazygit | Selectable multiplexers and Git tools including tmux and Lazygit | Zsh, tmux, Lazygit, Yazi, LazyDocker and LazySQL | Editor access is the main documented workflow |
-| AI | OpenCode and reusable AI actions | Multiple assistants including Claude Code, Codex and OpenCode | No comparable bundle identified in the image description | Depends on the chosen configuration |
+| AI | OpenCode, Codex CLI and reusable AI actions | Multiple assistants including Claude Code, Codex and OpenCode | No comparable bundle identified in the image description | Depends on the chosen configuration |
 | Notes | Dedicated Markdown and Obsidian-oriented profile | Editor-dependent | Editor-dependent | Editor-dependent |
 | Persistence | Profile-specific Docker volumes and host workspace | Named home volume and host workspace | Check mounts before replacing the container | Mount the configuration directory for persistence |
 | Lifecycle | BusyGo manages start, stop, update, switch, recreate and uninstall | Helper commands, persistent home and package reconciliation | Docker image workflow | Docker image workflow |
