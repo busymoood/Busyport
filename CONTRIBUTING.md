@@ -25,13 +25,20 @@ Use a development branch. French or English discussion is fine; keep commits
 in English with Conventional Commit prefixes (`feat(cli): ...`,
 `fix(docker): ...`, `docs: ...`). Keep moves separate from behavior changes.
 
-Open the development container on the host, or use a Linux/macOS environment
-with Rust 1.89 or newer, Python 3 and Docker when testing images:
+From the repository root on the host, with Make, Docker and the
+[Dev Container CLI](https://github.com/devcontainers/cli) installed:
 
 ```sh
-bash .devcontainer/up.sh --remove-existing-container
-devcontainer exec --workspace-folder . zsh
+make dev          # Start or reuse the container and open Zsh
+make dev-update   # Rebuild without cache and recreate the container
 ```
+
+`make dev-update` ends active sessions and discards changes outside mounted
+paths. It keeps the base image pinned in `.devcontainer/Dockerfile`.
+Run `make dev` to reconnect.
+
+Alternatively, use a Linux/macOS environment with Rust 1.89 or newer,
+Python 3 and Docker when testing images.
 
 The CLI lives in `cli/`. Dependencies are locked; update `Cargo.lock` when
 changing `Cargo.toml` and commit both files.
