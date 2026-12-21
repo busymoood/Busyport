@@ -43,6 +43,17 @@ bundled model IDs. Newer models may be missing from that list. You can
 enter their IDs directly as `provider:model` in `AICHAT_MODEL`. Check the
 provider links above for current IDs and confirm access with your account.
 
+## Codex CLI with ChatGPT Plus
+
+In the IDE or Rust container, run `codex login --device-auth`. Open the
+displayed URL in your host browser, sign in with your ChatGPT Plus account
+and enter the code. Run `codex login status` to verify the sign-in, then
+start `codex` in your project. This uses your plan's Codex allowance and
+requires no API key. See [Codex authentication](https://developers.openai.com/codex/auth/).
+
+The default `~/.codex` directory is outside the persistent volumes. Sign in
+again after recreating the container.
+
 ## OpenCode
 
 For OpenCode V2, run `opencode --standalone` to use the container environment

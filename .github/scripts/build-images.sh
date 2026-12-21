@@ -39,6 +39,7 @@ echo "$arch=$digests" >> "$GITHUB_OUTPUT"
     nvim --version | head -1
     lazygit --version
     rustc --version
+    codex --version
     opencode --version || echo "OpenCode version unavailable"
   '
   echo '```'
