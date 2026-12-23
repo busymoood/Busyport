@@ -2,9 +2,9 @@ FROM common AS ide
 ENV DOCKER_HOST=unix:///var/run/docker.sock
 RUN --mount=type=bind,source=docker/tools/apt-install.sh,target=/tmp/apt-install.sh \
     sh /tmp/apt-install.sh wget gnupg fd-find fzf build-essential clangd clang-format \
-      unzip xz-utils jq python3 sudo \
+      lldb-18 unzip xz-utils jq python3 sudo \
     && ln -sf /usr/bin/fdfind /usr/local/bin/fd \
-    && clangd --version && clang-format --version
+    && clangd --version && clang-format --version && test -x /usr/bin/lldb-dap-18
 RUN set -eux; \
     printf 'dev ALL=(ALL) NOPASSWD:ALL\n' > /etc/sudoers.d/dev; \
     chmod 0440 /etc/sudoers.d/dev; \
