@@ -30,6 +30,9 @@ runs:
                 "source=devbox-rust-git,target=/home/dev/.cargo/git,type=volume"
               ])))'
         done
+    - name: Debug native programs with Neovim and LLDB
+      shell: bash
+      run: bash tests/docker/test-dap.sh
     - name: Exercise IDE
       shell: bash
       run: bash tests/busygo/ide.sh
