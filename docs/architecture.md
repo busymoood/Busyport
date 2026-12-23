@@ -13,6 +13,8 @@ inside the IDE. Docker commands there create siblings on the host.
 [Docker Bake](../docker/docker-bake.hcl) connects the four Dockerfiles.
 `Dockerfile.common` provides Ubuntu, the `dev` user, shell tools, Neovim and
 French dictionaries. IDE and Notes extend it independently. Rust extends IDE.
+IDE and Rust share [Neovim's debugger UI](debugging.md) and Ubuntu's
+`lldb-dap-18`. The Rust profile uses rustaceanvim to select Cargo targets.
 The common base stays in the build cache. See [local builds](migration.md#docker-builds).
 
 `switch` selects an image tag for the IDE or Notes. `update` reads the
