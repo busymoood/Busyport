@@ -1,9 +1,13 @@
 -- Exercise the IDE's rustup selection without downloading LazyVim plugins.
+vim.opt.rtp:prepend(vim.fn.stdpath("config"))
 local opts = { server = {} }
 local config = vim.fn.stdpath("config") .. "/lua/plugins/rust.lua"
 local spec = dofile(config)
 assert(spec[1] == "mrcjkb/rustaceanvim")
 spec.opts(nil, opts)
+spec.config(nil, opts)
+assert(vim.fn.executable(opts.dap.adapter.command) == 1)
+assert(opts.dap.configuration.type == "lldb" and opts.dap.load_rust_types)
 local server = opts.server
 assert(server.cmd[1] == vim.fs.joinpath(vim.env.CARGO_HOME, "bin", "rust-analyzer"), "expected the rustup proxy")
 
