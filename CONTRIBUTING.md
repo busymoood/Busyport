@@ -100,6 +100,7 @@ from the repository root. Bake loads the local tags `ghcr.io/busymoood/docker-id
 
 ```sh
 docker buildx bake -f docker/docker-bake.hcl --load
+bash tests/docker/test-dap.sh
 export BUSYGO_BIN="$PWD/cli/target/debug/busygo"
 bash tests/busygo/ide.sh
 bash tests/busygo/test-busygo-note.sh
