@@ -196,7 +196,7 @@ Leave the session with `docker exec -it <container> zsh -l` (zsh is the default 
   devcontainer up --workspace-folder .
   docker exec -it <container> zsh
   ```
-- Update reminder: `docker pull ghcr.io/busymoood/docker-ide:latest` (or a pinned digest). Configs **and** the devcontainer wiring are in the image: to change them, edit `configs/zsh/`, `configs/neovim/` or the `devcontainer.metadata` label, build/update `docker/Dockerfile`, then let a maintainer publish the updated image and **Rebuild Container** on each machine.
+- Update reminder: `docker pull ghcr.io/busymoood/docker-ide:latest` (or a pinned digest). Configs **and** the devcontainer wiring are in the image: to change them, edit `configs/zsh/`, `configs/neovim/` or the `devcontainer.metadata` label in the profile Dockerfile, rebuild with `docker buildx bake -f docker/docker-bake.hcl --load`, then let a maintainer publish the updated image and **Rebuild Container** on each machine.
 
 ---
 

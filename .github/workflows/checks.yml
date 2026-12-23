@@ -136,9 +136,5 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build all profiles locally on the native runner
-        run: |
-          repo=ghcr.io/busymoood/docker-ide
-          docker build -f docker/Dockerfile --target ide -t "$repo:latest" .
-          docker build -f docker/Dockerfile --target notes -t "$repo:notes" .
-          docker build -f docker/Dockerfile --target rust -t "$repo:rust" .
+        run: docker buildx bake -f docker/docker-bake.hcl --load
       - uses: ./.github/actions/test-images

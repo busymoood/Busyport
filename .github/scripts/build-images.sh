@@ -10,18 +10,20 @@ for profile in ide notes rust; do
     notes) tag=notes ;;
     rust)
       tag=rust
-      args+=(--build-arg "RUST_BASE=$IMAGE@$(jq -er .ide <<< "$digests")")
+      ide_digest=$(jq -er .ide <<< "$digests")
+      args+=(--set "rust.contexts.ide=docker-image://$IMAGE@$ide_digest")
       ;;
   esac
-  docker buildx build --platform "linux/$arch" --pull --no-cache \
-    --file docker/Dockerfile --target "$profile" "${args[@]}" \
-    --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-    --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-    --label "org.opencontainers.image.version=$GITHUB_REF_NAME" \
-    --label "org.opencontainers.image.created=$(date -u +%FT%TZ)" \
-    --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
-    --metadata-file "$RUNNER_TEMP/$profile.json" .
-  digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/$profile.json")
+  docker buildx bake -f docker/docker-bake.hcl --pull --no-cache \
+    --set "*.platform=linux/$arch" "${args[@]}" \
+    --set "$profile.labels.org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+    --set "$profile.labels.org.opencontainers.image.revision=$GITHUB_SHA" \
+    --set "$profile.labels.org.opencontainers.image.version=$GITHUB_REF_NAME" \
+    --set "$profile.labels.org.opencontainers.image.created=$(date -u +%FT%TZ)" \
+    --set "$profile.tags=" \
+    --set "$profile.output=type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+    --metadata-file "$RUNNER_TEMP/$profile.json" "$profile"
+  digest=$(jq -er --arg profile "$profile" '.[$profile]["containerimage.digest"]' "$RUNNER_TEMP/$profile.json")
   digests=$(jq -c --arg profile "$profile" --arg digest "$digest" \
     '.[$profile] = $digest' <<< "$digests")
   docker pull "$IMAGE@$digest"

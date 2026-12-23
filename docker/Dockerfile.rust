@@ -1,0 +1,34 @@
+# Rust inherits the complete IDE. Keep rustup's proxies outside the cache volumes.
+FROM ide AS rust
+ENV DEVBOX_RUST=1 CARGO_HOME=/home/dev/.cargo RUSTUP_HOME=/home/dev/.rustup
+ENV PATH="${CARGO_HOME}/bin:${PATH}"
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x86_64; sha=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 ;; \
+      arm64) arch=aarch64; sha=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;; \
+      *) exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 5 --retry-all-errors -o /tmp/rustup-init \
+      "https://static.rust-lang.org/rustup/archive/1.29.4/${arch}-unknown-linux-gnu/rustup-init"; \
+    echo "$sha  /tmp/rustup-init" | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    RUSTUP_IO_THREADS=1 /tmp/rustup-init -y --no-modify-path --profile minimal \
+      --default-toolchain stable --component rust-analyzer,rust-src,rustfmt,clippy; \
+    rm /tmp/rustup-init; \
+    mkdir -p "$CARGO_HOME/registry" "$CARGO_HOME/git"
+RUN --network=none --mount=type=bind,source=tests/docker/test-rust.lua,target=/tmp/test-rust.lua \
+    set -eux; \
+    rust-analyzer --version; \
+    test -d "$(rustc --print sysroot)/lib/rustlib/src/rust/library"; \
+    cargo new --vcs none /tmp/busyport_rust; \
+    cd /tmp/busyport_rust; \
+    cargo fmt --check; \
+    cargo clippy --offline -- -D warnings; \
+    cargo test --offline; \
+    export XDG_STATE_HOME=/tmp/busyport_rust/state; \
+    timeout -k 5s 120s nvim --headless -u NONE -i NONE -l /tmp/test-rust.lua || { \
+      status=$?; echo "Rust LSP test failed on $(uname -m) (exit $status)" >&2; \
+      find "$XDG_STATE_HOME" -name '*.log' -exec tail -n 40 {} \; || true; exit "$status"; \
+    }; \
+    cd /home/dev; rm -rf /tmp/busyport_rust
+LABEL devcontainer.metadata='[{"remoteUser":"dev","mounts":["source=devbox-rust-home,target=/home/dev/.local,type=volume","source=devbox-rust-docker,target=/home/dev/.docker,type=volume","source=devbox-rust-toolchains,target=/home/dev/.rustup,type=volume","source=devbox-rust-registry,target=/home/dev/.cargo/registry,type=volume","source=devbox-rust-git,target=/home/dev/.cargo/git,type=volume","source=/var/run/docker.sock,target=/var/run/docker.sock,type=bind"],"containerEnv":{"SSH_AUTH_SOCK":"/tmp/ssh-agent.sock"},"postStartCommand":"devbox-agent-relay start; onstart --no-shell"}]'
