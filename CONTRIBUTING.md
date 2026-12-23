@@ -10,7 +10,7 @@ and a static site.
 | Path | Contents |
 | --- | --- |
 | `cli/` | Rust BusyGo CLI, locked dependencies and regression tests |
-| `docker/` | `Dockerfile`, image entrypoints and small build/setup utilities |
+| `docker/` | Dockerfiles, Bake configuration, image entrypoints and build utilities |
 | `configs/` | Neovim (IDE and Notes), Lazygit, Zsh and tmux configuration |
 | `ai/` | AIChat configuration/roles and BusyPort AI action runner |
 | `install.sh` | Hosted release installer for the native `busygo` executable |
@@ -94,20 +94,20 @@ against Docker resources you care about: `tests/busygo/ide.sh` and the note and
 rust test scripts create and remove the standard `devbox` containers/volumes.
 All three scripts require `RUNNER_ENVIRONMENT=github-hosted`.
 
-To run the same checks on a disposable GitHub-hosted Linux runner, build the local tags
-(`ghcr.io/busymoood/docker-ide:latest`, `:notes`, `:rust`) using
-`docker/Dockerfile` with the repository root as context, build `busygo`, then:
+On a disposable GitHub-hosted Linux runner, build `busygo` and run the following
+from the repository root. Bake loads the local tags `ghcr.io/busymoood/docker-ide:latest`,
+`:notes` and `:rust`.
 
 ```sh
+docker buildx bake -f docker/docker-bake.hcl --load
 export BUSYGO_BIN="$PWD/cli/target/debug/busygo"
 bash tests/busygo/ide.sh
 bash tests/busygo/test-busygo-note.sh
 bash tests/busygo/test-busygo-rust.sh
 ```
 
-When the Dockerfile or `configs/` paths change, CI rebuilds all three targets
-from `docker/Dockerfile` with `.` as the build context and verifies their
-`devcontainer.metadata` labels.
+CI builds all three profiles and verifies the `devcontainer.metadata` labels.
+See [Docker builds](docs/migration.md#docker-builds) for individual profiles.
 
 ## Workflows and releases
 

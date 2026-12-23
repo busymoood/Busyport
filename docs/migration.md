@@ -44,7 +44,7 @@ See [installation](installation.md), [commands](commands.md) and
 
 | Before (v1.4.0) | After (v2) |
 | --- | --- |
-| `Dockerfile` | `docker/Dockerfile` |
+| `Dockerfile` | `docker/Dockerfile.*` and `docker/docker-bake.hcl` |
 | `onstart.sh`, `script/notes-entrypoint.sh` | `docker/entrypoints/` |
 | `script/apt-install.sh`, `devbox-agent-relay` | `docker/tools/` |
 | `zshrc/`, `neovim/`, `neovim-notes/`, `lazygit/` | `configs/` |
@@ -53,12 +53,19 @@ See [installation](installation.md), [commands](commands.md) and
 | `script/test-busygo-*.sh` | `tests/busygo/` |
 | `script/busygo.sh`, `script/install.sh`, `script/README.md` | Rust CLI in `cli/`, release installer `install.sh`, guides in `docs/` |
 
-Docker builds use `docker/Dockerfile` with the repository root as context:
+## Docker builds
+
+Run Docker Buildx Bake from the repository root. Bake replaces the old
+`docker build --target` commands and resolves the base images for each profile.
 
 ```sh
-docker build -f docker/Dockerfile --target ide -t ghcr.io/busymoood/docker-ide:latest .
-docker build -f docker/Dockerfile --target notes -t ghcr.io/busymoood/docker-ide:notes .
-docker build -f docker/Dockerfile --target rust -t ghcr.io/busymoood/docker-ide:rust .
+# Load all three local tags (:latest, :notes, :rust)
+docker buildx bake -f docker/docker-bake.hcl --load
+
+# Or load just one profile
+docker buildx bake -f docker/docker-bake.hcl --load ide
+docker buildx bake -f docker/docker-bake.hcl --load notes
+docker buildx bake -f docker/docker-bake.hcl --load rust
 ```
 
 ## Rust implementation

@@ -4,11 +4,16 @@ The host runs the `busygo` Rust executable. It calls Docker through the active
 CLI context. Bind mounts refer to paths on the Docker host. No daemon runs
 inside the IDE. Docker commands there create siblings on the host.
 
-| Profile | Dockerfile target | Default image tag | Container | Working directory |
+| Profile | Bake target | Default image tag | Container | Working directory |
 | --- | --- | --- | --- | --- |
 | IDE | `ide` | `latest` | `devbox` | `/workspace` |
 | Rust | `rust` | `rust` | `devbox-rust` | `/workspace` |
 | Notes | `notes` | `notes` | `devbox-note` | `/notes` |
+
+[Docker Bake](../docker/docker-bake.hcl) connects the four Dockerfiles.
+`Dockerfile.common` provides Ubuntu, the `dev` user, shell tools, Neovim and
+French dictionaries. IDE and Notes extend it independently. Rust extends IDE.
+The common base stays in the build cache. See [local builds](migration.md#docker-builds).
 
 `switch` selects an image tag for the IDE or Notes. `update` reads the
 selected tag from the current container. Rust always uses `rust`.

@@ -1,0 +1,81 @@
+# devbox — Portable development environment (terminal-first)
+# Multi-arch: linux/amd64 + linux/arm64
+FROM ubuntu:24.04 AS base
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV LANG=C.UTF-8 SHELL=/usr/bin/zsh
+
+# Default editor: nvim (used by lazygit, git, opencode…)
+ENV EDITOR=nvim VISUAL=nvim
+
+# Keep Git's global configuration in the devbox-home volume.
+ENV GIT_CONFIG_GLOBAL=/home/dev/.local/gitconfig
+
+# Marker used by the baked zshrc to distinguish the image from the macOS host.
+ENV DEVBOX_CONTAINER=1
+
+USER root
+
+# --- Base system tools -------------------------------------------------------
+RUN --mount=type=bind,source=docker/tools/apt-install.sh,target=/tmp/apt-install.sh \
+    sh /tmp/apt-install.sh \
+    curl \
+    git \
+    zsh \
+    tmux \
+    less \
+    ripgrep \
+    openssh-client \
+    socat \
+    iproute2 \
+    netbase \
+    ca-certificates
+
+# --- "dev" user --------------------------------------------------------------
+# Keep UID/GID 1000 for existing volumes. Ubuntu 24.04 reserves them for its
+# default `ubuntu` account, so remove it before creating `dev`.
+RUN set -eux; \
+    if id ubuntu >/dev/null 2>&1; then userdel --remove ubuntu; fi; \
+    groupadd --gid 1000 dev; \
+    useradd --uid 1000 --gid dev --create-home --shell "$SHELL" dev
+
+COPY --chmod=0755 docker/tools/devbox-agent-relay /usr/local/bin/devbox-agent-relay
+
+# --- NeoVim (official multi-arch binary) ------------------------------------
+# Use a versioned release URL to avoid unauthenticated GitHub API requests.
+RUN set -eux; \
+    unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY 2>/dev/null || true; \
+    NVIM_VERSION=v0.13.0; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) NVIM_ARCH=x86_64; NVIM_SHA256=c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0 ;; \
+      arm64) NVIM_ARCH=arm64; NVIM_SHA256=2b7008f7f7dbf794b5d9e9a21422d629b4e46df98954b67eca1e0700c21f98b8 ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    NVIM_ASSET="nvim-linux-${NVIM_ARCH}.tar.gz"; \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/nvim.tar.gz \
+      "https://github.com/neovim/neovim/releases/download/${NVIM_VERSION}/${NVIM_ASSET}"; \
+    printf '%s  %s\n' "$NVIM_SHA256" /tmp/nvim.tar.gz | sha256sum -c -; \
+    tar -C /opt -xzf /tmp/nvim.tar.gz; \
+    mv "/opt/nvim-linux-${NVIM_ARCH}" /opt/nvim; \
+    ln -sf /opt/nvim/bin/nvim /usr/local/bin/nvim; \
+    rm /tmp/nvim.tar.gz
+
+# Pin the matching French dictionary and suggestion index across Vim mirrors.
+RUN set -eu; \
+    SPELL_DIR=/opt/nvim/share/nvim/runtime/spell; \
+    mkdir -p "$SPELL_DIR"; \
+    cd "$SPELL_DIR"; \
+    fetch_spell() { \
+      for mirror in ftp.nluug.nl vim.mirror.garr.it www.mirrorservice.org; do \
+        echo "Fetching $1 from $mirror"; \
+        if curl -fsSL --connect-timeout 5 --max-time 30 -o "$1" \
+             "https://${mirror}/pub/vim/runtime/spell/$1" \
+           && printf '%s  %s\n' "$2" "$1" | sha256sum -c -; then \
+          return 0; \
+        fi; \
+      done; \
+      echo "No Vim mirror supplied a verified $1" >&2; \
+      return 1; \
+    }; \
+    fetch_spell fr.utf-8.spl abfb9702b98d887c175ace58f1ab39733dc08d03b674d914f56344ef86e63b61; \
+    fetch_spell fr.utf-8.sug 0294bc32b42c90bbb286a89e23ca3773b7ef50eff1ab523b1513d6a25c6b3f58

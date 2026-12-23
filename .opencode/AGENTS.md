@@ -10,7 +10,7 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 
 - **Runtime layout.** BusyGo manages three profiles: IDE (`devbox`,
   `:latest`), Rust (`devbox-rust`, `:rust`) and Notes (`devbox-note`, `:notes`).
-  Each has a Dockerfile target, configs baked into `/opt/devbox-config` or
+  Each has a Bake target, configs baked into `/opt/devbox-config` or
   `/home/dev/.config`, and its own state volumes. `cli/` is the only BusyGo
   implementation; v1 Bash launchers were retired (see `docs/migration.md`).
 - **State volumes.** `~/.local` and `~/.docker` use profile-specific named
@@ -34,7 +34,7 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 | --- | --- |
 | `cli/` | Rust `busygo` executable, `Cargo.lock`, contract tests in `tests/` |
 | `install.sh` | Hosted release installer, attached to stable releases |
-| `docker/Dockerfile` | Multi-stage build: `base`, `tools`, `editor`, `notes`, `ide`, `rust` |
+| `docker/Dockerfile.*`, `docker/docker-bake.hcl` | IDE and Notes extend `common`; Rust extends IDE |
 | `docker/entrypoints/` | Image entrypoints (`onstart.sh`, `notes-entrypoint.sh`) |
 | `docker/tools/` | Build helper (`apt-install.sh`) and SSH relay (`devbox-agent-relay`) |
 | `configs/` | `neovim/`, `neovim-notes/`, `lazygit/`, `zsh/` configs baked into images |
@@ -57,7 +57,7 @@ reference for the current layout; keep them synchronized with changes.
 
 ## 3. Image configuration
 
-`docker/Dockerfile` copies versioned configs into `/opt/devbox-config` and
+`docker/Dockerfile.ide` copies versioned configs into `/opt/devbox-config` and
 links them in `$HOME` for the `dev` user:
 
 | Image path | User path |
@@ -72,12 +72,10 @@ Notes copies `configs/neovim-notes/` directly into the `dev` user's Neovim
 config. `DEVBOX_CONTAINER=1` guards host-only Zsh settings; source files in
 `configs/zsh/` remain usable on macOS.
 
-Build images from the repository root with the explicit Dockerfile path:
+Build images from the repository root (append `ide`, `notes` or `rust` for one profile):
 
 ```sh
-docker build -f docker/Dockerfile --target ide -t ghcr.io/busymoood/docker-ide:latest .
-docker build -f docker/Dockerfile --target notes -t ghcr.io/busymoood/docker-ide:notes .
-docker build -f docker/Dockerfile --target rust -t ghcr.io/busymoood/docker-ide:rust .
+docker buildx bake -f docker/docker-bake.hcl --load
 ```
 
 ### Devcontainer metadata
@@ -134,6 +132,6 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
 User documentation is the source of truth for BusyGo usage (`README.md`,
 `docs/`). For contributors, run Rust commands with
 `--manifest-path cli/Cargo.toml`; build images from the repository root with
-`-f docker/Dockerfile`. For image tests use the exact commands in
+`docker buildx bake -f docker/docker-bake.hcl --load`. For image tests use the exact commands in
 `CONTRIBUTING.md`. Keep secrets in `~/.config/devbox/.ai.env` (mode 600) and
 out of Git and logs.
