@@ -285,6 +285,20 @@ RUN set -eux; \
     rm /tmp/aichat /tmp/aichat.tar.gz; \
     aichat --version
 
+# --- Leaf (terminal Markdown preview for IDE and Rust) -----------------------
+RUN set -eux; \
+    LEAF_VERSION=1.29.4; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) LEAF_ARCH=x86_64; LEAF_SHA256=bb66159dad979061ec270dc693ffcf45129fe771430f4d3e4a1803eec9e1f2a9 ;; \
+      arm64) LEAF_ARCH=arm64; LEAF_SHA256=e248e4c2673dde56c876e619c2b56577246f5f9cf1fe5f2ac6430493839d85dd ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o /tmp/leaf \
+      "https://github.com/RivoLink/leaf/releases/download/${LEAF_VERSION}/leaf-linux-${LEAF_ARCH}"; \
+    echo "${LEAF_SHA256}  /tmp/leaf" | sha256sum -c -; \
+    install -m 0755 /tmp/leaf /usr/local/bin/leaf; \
+    rm /tmp/leaf
+
 # --- Bootstrap + SSH agent relay --------------------------------------------
 COPY docker/entrypoints/onstart.sh /tmp/onstart.sh
 RUN install -m 0755 /tmp/onstart.sh /usr/local/bin/onstart && rm /tmp/onstart.sh
@@ -307,6 +321,7 @@ RUN chmod 0755 /opt/devbox-config/ai-actions/busyport-ai \
 
 USER dev
 RUN --network=none codex --version
+RUN --network=none printf '# Busyport\n' | leaf --inline plain | grep -q Busyport
 RUN --network=none --mount=type=bind,source=ai/actions/tests,target=/opt/devbox-config/ai-actions/tests \
     busyport-ai doctor \
     && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s /opt/devbox-config/ai-actions/tests -v
