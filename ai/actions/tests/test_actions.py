@@ -64,7 +64,7 @@ class ActionsTest(unittest.TestCase):
         result = self.run_ai("list", "--json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([entry["id"] for entry in json.loads(result.stdout)],
-                         ["doxygen", "rustdoc", "changelog", "explain", "commit", "improve-english", "custom"])
+                         ["doxygen", "rustdoc", "changelog", "explain", "commit", "improve-english", "custom", "merge-request"])
         self.assertIn("busyport-doxygen: bundled", self.run_ai("doctor").stdout)
         result = self.run_ai("run", "explain", source="some code", env={"BUSYPORT_AI_DISABLED": "1"})
         self.assertIn("disabled", result.stderr)
@@ -287,6 +287,52 @@ class ActionsTest(unittest.TestCase):
         context = (self.data / "stdin").read_text()
         self.assertIn("Merge feature branch", context)
         self.assertIn("new-feature.txt", context)
+
+    def test_merge_request_uses_explicit_range_and_optional_evidence(self):
+        self.init_repo()
+        self.git("tag", "v1.0")
+        self.git("checkout", "-b", "feature")
+        (self.repo / "feature.txt").write_text("committed feature\n")
+        self.git("add", "feature.txt")
+        self.git("commit", "-m", "Feature title", "-m", "Feature rationale.")
+        self.git("checkout", "-b", "review-fixes")
+        self.git("commit", "--allow-empty", "-m", "Follow-up")
+        self.git("checkout", "feature")
+        self.git("merge", "--no-ff", "review-fixes", "-m", "Merge review fixes")
+        self.git("checkout", "main")
+        (self.repo / "target.txt").write_text("target only\n")
+        self.git("add", "target.txt")
+        self.git("commit", "-m", "Target-only change")
+        self.git("checkout", "feature")
+        (self.repo / "feature.txt").write_text("working copy only\n")
+
+        self.assertIn("--range TARGET..SOURCE", self.run_ai("run", "merge-request").stderr)
+        self.assert_no_requests()
+        run = ("run", "merge-request", "--range", "main..HEAD")
+        draft = "# Summary\n\nAn editable draft."
+        result = self.run_ai(*run, env={"AI_TEST_OUTPUT": draft})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, draft + "\n")
+        self.assertEqual((self.data / "requests").read_text(), "busyport-merge-request\n")
+        history = (self.data / "stdin").read_text()
+        self.assertIn("Feature rationale.", history)
+        self.assertIn("Merge review fixes", history)
+        self.assertNotIn("Target-only change", history)
+        self.assertNotIn("feature.txt", history)
+
+        notes = "Validation: integration tests passed.\n"
+        result = self.run_ai(*run, "--diff", "--context-stdin", source=notes)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        context = (self.data / "stdin").read_text()
+        self.assertIn("Git diff from the merge base:", context)
+        self.assertIn("+committed feature", context)
+        self.assertNotIn("target.txt", context)
+        self.assertNotIn("working copy only", context)
+        self.assertTrue(context.endswith("Additional context supplied by the user:\n" + notes))
+
+        result = self.run_ai(*run, "--context-stdin", "--max-input-bytes", "512", source="a" * 512)
+        self.assertIn("512-byte limit", result.stderr)
+        self.assertEqual((self.data / "requests").read_text().splitlines(), ["busyport-merge-request"] * 2)
 
     def test_neovim_headless(self):
         self.init_repo()

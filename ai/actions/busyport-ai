@@ -17,7 +17,12 @@ from contextlib import contextmanager
 ROOT = Path(__file__).resolve().parent
 ROLES = ROOT.parent / "aichat" / "roles"
 SOURCE_CONTEXTS = {"current_function", "selection_or_function", "selection"}
-GIT_CONTEXTS = {"git_commit_range", "git_staged_diff"}
+RANGE_CONTEXTS = {"git_commit_range", "git_merge_request"}
+GIT_CONTEXTS = RANGE_CONTEXTS | {"git_staged_diff"}
+DIFF_OPTIONS = [
+    "--no-ext-diff", "--no-textconv", "--no-color", "--no-relative",
+    "--submodule=short", "--ignore-submodules=dirty",
+]
 OUTPUTS = {"insert_before", "new_buffer", "stdout"}
 VALIDATORS = {"doxygen", "rustdoc", "text"}
 TOKEN = re.compile(r"[a-z][a-z0-9_-]*")
@@ -128,9 +133,15 @@ def deadline(seconds):
         signal.signal(signal.SIGALRM, previous)
 
 
+def check_input_size(data, limit):
+    if len(data) > limit:
+        raise ActionError(f"Context exceeds the {limit}-byte limit. Use a smaller selection, diff or Git range.")
+
+
 def limited_read(stream, limit):
     try:
         data = stream.read(limit + 1)
+        check_input_size(data, limit)
     except OverflowError:
         raise ActionError("Input byte limit exceeds the supported range.") from None
     if len(data) > limit:
@@ -167,15 +178,17 @@ def suggest_range(cwd):
 def collect_git(args, context, limit):
     if context == "git_staged_diff":
         git_repository(args.cwd)
-        data = git(args.cwd, [
-            "diff", "--cached", "--no-ext-diff", "--no-textconv", "--no-color",
-            "--no-relative", "--submodule=short", "--ignore-submodules=dirty", "--",
-        ], limit)
+        data = git(args.cwd, ["diff", "--cached", *DIFF_OPTIONS, "--"], limit)
         if not data.strip():
             raise ActionError("The staged diff is empty. Stage changes first.")
         return data
 
-    git_range = args.range if args.range is not None else suggest_range(args.cwd)
+    merge_request = context == "git_merge_request"
+    git_range = args.range
+    if git_range is None and merge_request:
+        raise ActionError("Specify the target and source refs with --range TARGET..SOURCE, for example --range origin/main..HEAD.")
+    if git_range is None:
+        git_range = suggest_range(args.cwd)
     if git_range is None:
         raise ActionError("No accessible tag. Specify a range, for example --range v1.2.0..HEAD.")
     refs = git_range.split("..")
@@ -187,18 +200,33 @@ def collect_git(args, context, limit):
     ]
     if any(commit is None for commit in commits):
         raise ActionError("The Git range contains an invalid commit reference.")
-    resolved_range = "..".join(commit.decode("ascii").strip() for commit in commits)
+    base, head = (commit.decode("ascii").strip() for commit in commits)
     options = [
         "log", "--no-color", "--no-notes", "--no-show-signature", "--no-decorate",
         "--pretty=format:Commit: %h%nTitle: %s%nDescription:%n%b%n---%n",
     ]
-    if not args.include_merges:
+    if not (merge_request or args.include_merges):
         options.append("--no-merges")
     if args.stat:
         options.append("--stat")
-    data = git(args.cwd, [*options, resolved_range, "--"], limit)
+    data = git(args.cwd, [*options, f"{base}..{head}", "--"], limit)
     if not data.strip():
         raise ActionError("The Git range contains no matching commits.")
+    if not merge_request:
+        return data
+
+    sections = [b"Git commit history:\n" + data]
+    if args.diff:
+        diff = git(args.cwd, ["diff", *DIFF_OPTIONS, f"{base}...{head}", "--"], limit)
+        sections.append(b"Git diff from the merge base:\n" + (diff or b"(no net changes)"))
+    if args.context_stdin:
+        if sys.stdin.isatty():
+            raise ActionError("Pipe additional merge request context to stdin for --context-stdin.")
+        extra = limited_read(sys.stdin.buffer, limit)
+        if extra.strip():
+            sections.append(b"Additional context supplied by the user:\n" + extra)
+    data = b"\n\n".join(sections)
+    check_input_size(data, limit)
     return data
 
 
@@ -331,6 +359,8 @@ def parse_args():
                          help="read the custom instruction from the first line of stdin")
     run.add_argument("--stat", action="store_true")
     run.add_argument("--include-merges", action="store_true")
+    run.add_argument("--diff", action="store_true", help="include the committed diff for merge-request")
+    run.add_argument("--context-stdin", action="store_true", help="read additional merge-request context from stdin")
     run.add_argument("--timeout", type=positive_int, metavar="SECONDS")
     run.add_argument("--max-input-bytes", type=positive_int, metavar="BYTES")
     return parser.parse_args()
@@ -384,8 +414,10 @@ def main():
             raise ActionError("Custom Prompt requires a non-empty --prompt or --prompt-stdin.")
     elif args.prompt is not None or args.prompt_stdin:
         raise ActionError("--prompt and --prompt-stdin require the custom action.")
-    if context_type != "git_commit_range" and (args.range is not None or args.stat or args.include_merges):
+    if context_type not in RANGE_CONTEXTS and (args.range is not None or args.stat or args.include_merges):
         raise ActionError("--range, --stat and --include-merges require a Git commit range action.")
+    if context_type != "git_merge_request" and (args.diff or args.context_stdin):
+        raise ActionError("--diff and --context-stdin require a merge request action.")
     limit = configured_int("BUSYPORT_AI_MAX_INPUT_BYTES", args.max_input_bytes, DEFAULT_LIMIT)
     timeout = configured_int("BUSYPORT_AI_TIMEOUT_SECONDS", args.timeout, action["timeout_seconds"])
     with deadline(timeout):

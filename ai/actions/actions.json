@@ -54,6 +54,14 @@
       "role": "busyport-custom",
       "context": "selection",
       "output": "new_buffer"
+    },
+    {
+      "id": "merge-request",
+      "label": "Draft merge request description",
+      "role": "busyport-merge-request",
+      "context": "git_merge_request",
+      "output": "new_buffer",
+      "timeout_seconds": 120
     }
   ]
 }

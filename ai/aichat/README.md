@@ -1,7 +1,8 @@
 # AI Actions in Busyport
 
-The devbox uses [AIChat](https://github.com/sigoden/aichat) to draft commit messages, rewrite changelog
-entries, and improve technical English. In Neovim, [gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim)
+The devbox uses [AIChat](https://github.com/sigoden/aichat) with
+[DeepSeek Flash](config.yaml) to draft commit messages and merge request
+descriptions, rewrite changelog entries, and improve technical English. In Neovim, [gitcommitai.nvim](https://github.com/chmouel/gitcommitai.nvim)
 uses the [`gitcommit` role](roles/gitcommit.md) to format commit messages.
 
 ## Choose a provider and model
@@ -42,6 +43,7 @@ open the contextual action picker, or use `:AIAction <id>` directly.
 | `rustdoc` | Put the cursor in a Rust function or method to draft comments before its attributes. |
 | `explain` | Select code in any language, or put the cursor in a C/C++/Rust function. Read the result in a new Markdown buffer. An Ex range such as `:10,15AIAction explain` sends those full lines. |
 | `changelog` | Confirm or edit the suggested `TAG..HEAD` range. With no reachable tag, enter the range yourself. Edit or save the new Markdown buffer with `:write path.md`. |
+| `merge-request` | Enter `TARGET..SOURCE`, for example `origin/main..HEAD`. The Markdown draft opens in a new buffer. To include notes, test results or an existing description, select that text before opening the picker, or use an Ex range such as `:1,20AIAction merge-request`. |
 | `commit` | Stage changes, then open a draft based on the staged diff. |
 | `improve-english` | Select a passage and choose **Improve Technical English**. An Ex range such as `:10,15AIAction improve-english` sends those full lines. The revised text opens in a new Markdown buffer for review. |
 | `custom` | Select text or code in any file, press `<leader>aa` and choose **Custom Prompt**, or run `:10,15AIAction custom` for whole lines. |
@@ -73,6 +75,8 @@ busyport-ai run doxygen < function.c
 busyport-ai run rustdoc < function.rs
 busyport-ai run explain < snippet.txt
 busyport-ai run changelog --range v1.2.0..HEAD
+busyport-ai run merge-request --range origin/main..HEAD
+busyport-ai run merge-request --range origin/main..HEAD --diff --context-stdin < mr-notes.md
 busyport-ai run commit
 busyport-ai run improve-english < draft.md
 busyport-ai run custom --prompt "Explain this code in French" < main.c
@@ -91,9 +95,16 @@ diff. `run` prints the result on stdout and diagnostics on stderr. It does
 not write source files or create commits. `doctor` checks the CLI
 dependencies and roles without contacting the provider.
 
+`merge-request` requires an explicit `TARGET..SOURCE` range and includes commit
+titles and bodies, including merge commits. Use `--stat` for per-commit file
+statistics, `--diff` for the committed patch from the merge base to the source,
+and `--context-stdin` to supply additional context such as test results, issue
+references or an existing description. The draft uses `[To confirm]` for
+uncertainties and `[To complete]` for missing details.
+
 Set `BUSYPORT_AI_DISABLED=1` in the devbox environment to disable AI Actions.
 `BUSYPORT_AI_TIMEOUT_SECONDS` overrides the per-action default (90 seconds,
-120 for changelog), and `BUSYPORT_AI_MAX_INPUT_BYTES` overrides the 128 KiB
+120 for changelog and merge requests), and `BUSYPORT_AI_MAX_INPUT_BYTES` overrides the 128 KiB
 input limit. The terminal flags `--timeout` and `--max-input-bytes` take
 precedence over the environment. These settings apply to `busyport-ai` and
 its Neovim frontend.
