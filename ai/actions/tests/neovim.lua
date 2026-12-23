@@ -297,3 +297,29 @@ end, "Expected a Markdown changelog")
 vim.cmd("write generated.md")
 equal("## [Unreleased]", vim.fn.readfile("generated.md")[1])
 equal({ "Original changelog" }, vim.fn.readfile("CHANGELOG.md"))
+
+-- A merge request uses an explicit range and can update a selected draft.
+buf = source("markdown", { "Existing review notes", "Unselected notes" })
+vim.ui.input = function(options, callback)
+  equal("Merge request range (TARGET..SOURCE): ", options.prompt)
+  equal(nil, options.default)
+  callback("main~1..HEAD")
+end
+vim.ui.select = function(items, _, callback)
+  local action = vim.iter(items):find(function(item)
+    return item.id == "merge-request"
+  end)
+  assert(action, "Expected a merge request action in the Git workspace picker")
+  callback(action)
+end
+vim.env.AI_TEST_OUTPUT = "# Summary\n\nReview this change."
+api.nvim_feedkeys("V aa", "xt", false)
+wait_for(function()
+  return api.nvim_get_current_buf() ~= buf and vim.bo.filetype == "markdown"
+end, "Expected a Markdown merge request draft")
+local mr_context = table.concat(vim.fn.readfile(data .. "stdin"), "\n")
+assert(mr_context:find("Title: Feature title", 1, true))
+assert(mr_context:find("Additional context supplied by the user:\nExisting review notes", 1, true))
+assert(not mr_context:find("Unselected notes", 1, true))
+equal({ "# Summary", "", "Review this change." }, lines(api.nvim_get_current_buf()))
+equal({ "Existing review notes", "Unselected notes" }, lines(buf))

@@ -159,6 +159,7 @@ local context_labels = {
   selection_or_function = "the current function",
   selection = "the selected text",
   git_commit_range = "Git commit titles and descriptions",
+  git_merge_request = "Git commit titles and descriptions",
   git_staged_diff = "the staged Git diff",
 }
 
@@ -175,6 +176,10 @@ local function generate(request, action, input, range)
     detail = detail .. " (" .. range .. ")"
   elseif action.context == "selection_or_function" and request.selection then
     detail = "the selected code"
+  end
+  if action.context == "git_merge_request" and input then
+    args[#args + 1] = "--context-stdin"
+    detail = detail .. " and the selected text"
   end
   notify(action.label .. ": sending " .. detail .. " to the configured AIChat provider.")
   request.job = run_cli(args, { stdin = input, text = true }, function(result, problem)
@@ -217,7 +222,25 @@ local function has_text_selection(request)
   return request.selection ~= nil and vim.trim(request.selection) ~= ""
 end
 
+local function prompt_range(request, action, options, input)
+  vim.ui.input(options, function(range)
+    if active[request.buf] ~= request then
+      return
+    end
+    if not range or vim.trim(range) == "" then
+      clear(request)
+      return
+    end
+    generate(request, action, input, vim.trim(range))
+  end)
+end
+
 local function choose_range(request, action)
+  if action.context == "git_merge_request" then
+    local input = has_text_selection(request) and request.selection or nil
+    prompt_range(request, action, { prompt = "Merge request range (TARGET..SOURCE): " }, input)
+    return
+  end
   request.job = run_cli(
     { "suggest-range", "--cwd", request.cwd },
     { text = true, timeout = 5000 },
@@ -231,16 +254,7 @@ local function choose_range(request, action)
         notify(problem, vim.log.levels.ERROR)
         return
       end
-      vim.ui.input({ prompt = "Git commit range (FROM..TO): ", default = vim.trim(result) }, function(range)
-        if active[request.buf] ~= request then
-          return
-        end
-        if not range or vim.trim(range) == "" then
-          clear(request)
-          return
-        end
-        generate(request, action, nil, vim.trim(range))
-      end)
+      prompt_range(request, action, { prompt = "Git commit range (FROM..TO): ", default = vim.trim(result) })
     end
   )
 end
@@ -255,7 +269,7 @@ local function start(request, action)
     return
   end
   local kind = action.context
-  if kind == "git_commit_range" then
+  if kind == "git_commit_range" or kind == "git_merge_request" then
     active[request.buf] = request
     choose_range(request, action)
     return
