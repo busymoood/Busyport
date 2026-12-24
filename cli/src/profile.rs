@@ -19,6 +19,7 @@ use anyhow::{Result, bail, ensure};
 
 use crate::args::Profile;
 use crate::config::{Config, validate_path};
+use crate::console::Console;
 
 /// Registry image shared by all three profiles.
 pub(crate) const REPO: &str = "ghcr.io/busymoood/docker-ide";
@@ -158,14 +159,15 @@ impl Settings {
     /// Returns an error when no workspace is configured and stdin is not a
     /// terminal, when the path is not an existing absolute directory, or when
     /// saving the answer fails.
-    fn notes_path(&self) -> Result<PathBuf> {
+    fn notes_path(&self, console: &mut Console) -> Result<PathBuf> {
         let prompt = self.workspace.as_os_str().is_empty();
         let path = if prompt {
             ensure!(
                 io::stdin().is_terminal(),
                 "set DEVBOX_NOTES_WORKSPACE to your notes directory."
             );
-            eprint!("Absolute path to your notes repository: ");
+            console.eprint("Absolute path to your notes repository: ")?;
+            console.flush()?;
             let mut line = String::new();
             io::stdin().read_line(&mut line)?;
             PathBuf::from(line.trim_matches([' ', '\t', '\n']))
@@ -207,7 +209,7 @@ impl Settings {
     ///
     /// Returns an error for an invalid Notes directory, a required unreadable
     /// environment file, or failure to create macOS directories.
-    pub(crate) fn create_command(&self, image: &str) -> Result<Command> {
+    pub(crate) fn create_command(&self, image: &str, console: &mut Console) -> Result<Command> {
         let mut cmd = Command::new("docker");
         cmd.args([
             "create",
@@ -222,7 +224,7 @@ impl Settings {
             cmd.arg("-v").arg(format!("{name}:{target}"));
         }
         if self.profile == Profile::Note {
-            mount(&mut cmd, &self.notes_path()?, "/notes");
+            mount(&mut cmd, &self.notes_path(console)?, "/notes");
         } else {
             for path in [&self.workspace, &self.share, &self.env_file] {
                 validate_path(path)?;
@@ -256,7 +258,7 @@ impl Settings {
                 fs::create_dir_all(&self.share)?;
             }
         }
-        ssh(&mut cmd);
+        ssh(&mut cmd, console)?;
         cmd.args([image, "sleep", "infinity"]);
         Ok(cmd)
     }
@@ -301,7 +303,7 @@ fn mount(cmd: &mut Command, source: &Path, target: &str) {
 /// an accessible Unix socket named by `SSH_AUTH_SOCK` is bind-mounted at
 /// `/ssh-agent`; an unset or missing socket only prints a warning, because
 /// SSH forwarding is optional for running the container.
-fn ssh(cmd: &mut Command) {
+fn ssh(cmd: &mut Command, console: &mut Console) -> Result<()> {
     if cfg!(target_os = "macos") {
         match env::var("DEVBOX_SSH_AGENT").as_deref() {
             Ok("1") => {
@@ -325,10 +327,11 @@ fn ssh(cmd: &mut Command) {
             mount(cmd, path, "/ssh-agent");
             cmd.args(["-e", "SSH_AUTH_SOCK=/ssh-agent"]);
         } else {
-            eprintln!(
+            console.warn(format_args!(
                 "Skipping SSH agent forwarding: socket not found ({}).",
                 path.display()
-            );
+            ))?;
         }
     }
+    Ok(())
 }

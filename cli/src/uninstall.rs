@@ -6,11 +6,12 @@
 //! Host directories, configuration files and unrelated Docker resources are
 //! never selected.
 
-use std::io::{self, Write};
+use std::io;
 
 use anyhow::{Context, Result, ensure};
 
 use crate::args::Profile;
+use crate::console::Console;
 use crate::docker::{docker, query, quiet, run};
 use crate::profile::REPO;
 
@@ -40,7 +41,7 @@ impl Plan {
     ///
     /// Returns an error for Docker query failures, a container using an
     /// unexpected image reference, or malformed inspect output.
-    fn collect(&mut self, profile: Profile, existing: &str) -> Result<()> {
+    fn collect(&mut self, profile: Profile, existing: &str, console: &mut Console) -> Result<()> {
         let name = profile.name();
         let id = query(&[
             "container",
@@ -65,22 +66,24 @@ impl Plan {
                 image.starts_with(&format!("{REPO}:")) && !image_id.is_empty(),
                 "refusing to remove {name}: unexpected image {image}"
             );
-            println!("Container: {name} ({image})");
+            console.println(format_args!("Container: {name} ({image})"))?;
             self.containers.push(id);
             (image.to_owned(), Some(image_id.to_owned()))
         };
         let local = query(&["image", "ls", "--no-trunc", "--format", "{{.ID}}", &image])?;
         if !local.is_empty() {
             if expected.is_some_and(|id| id != local) {
-                println!("Keeping {image}: the tag now points to a different image.");
+                console.println(format_args!(
+                    "Keeping {image}: the tag now points to a different image."
+                ))?;
             } else {
-                println!("Local image: {image}");
+                console.println(format_args!("Local image: {image}"))?;
                 self.images.push((image, local));
             }
         }
         for &(volume, _) in profile.volumes() {
             if existing.lines().any(|line| line == volume) {
-                println!("Delete volume: {volume}");
+                console.println(format_args!("Delete volume: {volume}"))?;
                 self.volumes.push(volume);
             }
         }
@@ -97,23 +100,27 @@ impl Plan {
     /// # Errors
     ///
     /// Returns an error if writing the prompt or reading stdin fails.
-    fn confirmed(&self, purge: bool) -> Result<bool> {
+    fn confirmed(&self, purge: bool, console: &mut Console) -> Result<bool> {
         if self.containers.is_empty() && self.images.is_empty() && self.volumes.is_empty() {
-            println!("Nothing to uninstall.");
+            console.println("Nothing to uninstall.")?;
             return Ok(false);
         }
         if self.volumes.iter().any(|v| !v.ends_with("-local")) {
-            println!(
-                "Warning: Docker credentials and Rust caches may also be used by Dev Containers."
-            );
+            console.println(
+                "Warning: Docker credentials and Rust caches may also be used by Dev Containers.",
+            )?;
         }
-        println!("Host files are preserved. Unsaved work and container-only changes will be lost.");
+        console.println(
+            "Host files are preserved. Unsaved work and container-only changes will be lost.",
+        )?;
         if purge {
-            print!("Permanently delete the listed resources, including volume data? Type PURGE: ");
+            console.print(
+                "Permanently delete the listed resources, including volume data? Type PURGE: ",
+            )?;
         } else {
-            print!("Keep persistent volumes and uninstall? [y/N] ");
+            console.print("Keep persistent volumes and uninstall? [y/N] ")?;
         }
-        io::stdout().flush()?;
+        console.flush()?;
         let mut reply = String::new();
         io::stdin().read_line(&mut reply)?;
         // Bash `read` fails at EOF without a newline, even after a partial answer.
@@ -127,7 +134,7 @@ impl Plan {
             matches!(answer, "y" | "Y" | "yes")
         };
         if !confirmed {
-            println!("Cancelled.");
+            console.println("Cancelled.")?;
         }
         Ok(confirmed)
     }
@@ -144,7 +151,7 @@ impl Plan {
     ///
     /// Returns an error if a required Docker inspect/list query fails or if
     /// any selected image or volume could not be removed.
-    fn remove(self) -> Result<()> {
+    fn remove(self, console: &mut Console) -> Result<()> {
         for id in self.containers {
             if query(&[
                 "container",
@@ -173,7 +180,7 @@ impl Plan {
                     .ok()
                     != Some(&id)
             {
-                println!("Keeping {image}: in use or tag changed.");
+                console.println(format_args!("Keeping {image}: in use or tag changed."))?;
             } else {
                 failed |= run(&mut docker(&["image", "rm", &image])).is_err();
             }
@@ -185,7 +192,7 @@ impl Plan {
             !failed,
             "Some resources could not be removed. Check the Docker errors above."
         );
-        println!("Uninstall complete.");
+        console.println("Uninstall complete.")?;
         Ok(())
     }
 }
@@ -201,7 +208,12 @@ impl Plan {
 ///
 /// Returns an error while inspecting resources, reading confirmation, or
 /// removing a selected resource.
-pub(crate) fn uninstall(profile: Profile, all: bool, purge: bool) -> Result<()> {
+pub(crate) fn uninstall(
+    profile: Profile,
+    all: bool,
+    purge: bool,
+    console: &mut Console,
+) -> Result<()> {
     let existing = if purge {
         query(&["volume", "ls", "-q"])?
     } else {
@@ -210,11 +222,11 @@ pub(crate) fn uninstall(profile: Profile, all: bool, purge: bool) -> Result<()> 
     let mut plan = Plan::default();
     for candidate in [Profile::Ide, Profile::Rust, Profile::Note] {
         if all || profile == candidate {
-            plan.collect(candidate, &existing)?;
+            plan.collect(candidate, &existing, console)?;
         }
     }
-    if plan.confirmed(purge)? {
-        plan.remove()?;
+    if plan.confirmed(purge, console)? {
+        plan.remove(console)?;
     }
     Ok(())
 }

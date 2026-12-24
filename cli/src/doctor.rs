@@ -7,28 +7,19 @@
 //! or displayed.
 
 use std::env;
-use std::fmt::{Display, Write as _};
+use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::os::unix::fs::{FileTypeExt, PermissionsExt};
 use std::path::Path;
-use std::process::ExitCode;
 
 use anyhow::Result;
 
 use crate::args::Profile;
 use crate::config::{Config, validate_path};
+use crate::console::Console;
 use crate::docker::docker;
+use crate::exit::Exit;
 use crate::json::push_string;
-
-/// An exit status whose diagnostic has already been printed in the report.
-#[derive(Debug)]
-pub(crate) struct Exit(pub ExitCode);
-
-impl Display for Exit {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("doctor reported errors")
-    }
-}
 
 /// Severity of one diagnostic check.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -120,7 +111,13 @@ impl Report {
 ///
 /// Returns [`Exit`] after printing a report that contains at least one error,
 /// so the process exits with status 1 without an extra `Error:` line.
-pub(crate) fn run(home: &Path, profile: Profile, json: bool, all: bool) -> Result<()> {
+pub(crate) fn run(
+    home: &Path,
+    profile: Profile,
+    json: bool,
+    all: bool,
+    console: &mut Console,
+) -> Result<()> {
     let profiles: Vec<Profile> = if all {
         vec![Profile::Ide, Profile::Rust, Profile::Note]
     } else {
@@ -128,12 +125,12 @@ pub(crate) fn run(home: &Path, profile: Profile, json: bool, all: bool) -> Resul
     };
     let report = collect(home, &profiles);
     if json {
-        println!("{}", render_json(&report));
+        console.println(render_json(&report))?;
     } else {
-        print!("{}", render_human(&report, &profiles));
+        console.print(render_human(&report, &profiles))?;
     }
     if report.has_errors() {
-        return Err(anyhow::Error::msg(Exit(ExitCode::FAILURE)));
+        return Err(anyhow::Error::msg(Exit::failure()));
     }
     Ok(())
 }

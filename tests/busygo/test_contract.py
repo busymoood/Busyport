@@ -599,7 +599,7 @@ class Contract(unittest.TestCase):
             create("devbox", self.ide_mounts(), IDE, out=NEW),
             docker("start", NEW, code=125, err="cannot start\n"),
             volume_layout(NEW), docker("rm", "-f", "-v", NEW, code=1),
-        ], code=1, err=f"cannot start\nCould not remove container {NEW}.\n")
+        ], code=1, err=f"cannot start\nwarning: Could not remove container {NEW}.\n")
 
     def test_failed_pull_propagates_exit_status(self):
         self.check_cli(["update"], [
@@ -700,6 +700,16 @@ class Contract(unittest.TestCase):
             lookup(result=""), docker("image", "inspect", IDE),
             create("devbox", mounts, IDE, out=NEW), docker("start", NEW),
         ], out=f"Started devbox with {IDE}.\n")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux agent forwarding")
+    def test_missing_ssh_socket_warns_on_stderr(self):
+        missing = str(self.home / "missing-agent")
+        self.env["SSH_AUTH_SOCK"] = missing
+        self.check_cli(["start"], [
+            lookup(result=""), docker("image", "inspect", IDE),
+            create("devbox", self.ide_mounts(), IDE, out=NEW), docker("start", NEW),
+        ], out=f"Started devbox with {IDE}.\n",
+            err=f"warning: Skipping SSH agent forwarding: socket not found ({missing}).\n")
 
     @unittest.skipUnless(sys.platform == "darwin", "Docker Desktop on macOS")
     def test_macos_ssh_modes(self):
@@ -855,7 +865,7 @@ class Contract(unittest.TestCase):
                 if running:
                     steps.append(docker("start", OLD))
                 self.check_cli(["switch", "dev-jfi"], steps, code=1,
-                               err="start failed\nThe previous container was restored.\n")
+                               err="start failed\nwarning: The previous container was restored.\n")
 
 
 if __name__ == "__main__":
