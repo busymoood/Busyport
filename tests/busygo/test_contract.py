@@ -250,6 +250,44 @@ class Contract(unittest.TestCase):
                              "--format", r"table {{.Names}}\t{{.Image}}\t{{.Status}}", out=table),
         ], out=table)
 
+    def status_format(self, name="devbox", **reply):
+        return docker("container", "ls", "-a", "--filter", f"name=^/{name}$",
+                      "--format", "{{.State}}\t{{.Image}}\t{{.Status}}", **reply)
+
+    def test_status_json(self):
+        self.check_cli(["status", "--json"], [self.status_format(out="")],
+                       out='{"version":1,"profiles":[{"profile":"ide","container":"devbox",'
+                           '"state":"absent","image":null,"status":null}]}\n')
+        self.check_cli(["status", "--json"], [self.status_format(out=(
+            f"running\t{IDE}\tUp 5 minutes\n"))],
+            out='{"version":1,"profiles":[{"profile":"ide","container":"devbox",'
+                f'"state":"running","image":"{IDE}","status":"Up 5 minutes"}}]}}\n')
+        self.check_cli(["note", "status", "--json"], [self.status_format("devbox-note", out=(
+            f"exited\t{REPO}:notes\tExited (0) 2 hours ago\n"))],
+            out='{"version":1,"profiles":[{"profile":"note","container":"devbox-note",'
+                f'"state":"exited","image":"{REPO}:notes","status":"Exited (0) 2 hours ago"}}]}}\n')
+        self.check_cli(["rust", "status", "--json"], [self.status_format("devbox-rust", out=(
+            f"created\t{REPO}:rust\tCreated\n"))],
+            out='{"version":1,"profiles":[{"profile":"rust","container":"devbox-rust",'
+                f'"state":"created","image":"{REPO}:rust","status":"Created"}}]}}\n')
+
+    def test_status_json_errors_and_arguments(self):
+        for args, prefix in (
+            (["status", "--format", "json"], "status"),
+            (["status", "--json", "extra"], "status"),
+            (["rust", "status", "--json", "--json"], "rust status"),
+            (["note", "status", "extra"], "note status"),
+        ):
+            with self.subTest(args=args):
+                self.check_cli(args, code=1,
+                               err=f"Error: usage: {self.binary} {prefix} [--json]\n")
+        self.check_cli(["status", "--json"], [
+            self.status_format(code=7, err="boom\n"),
+        ], code=7, out="", err="boom\n")
+        self.check_cli(["status", "--json"], [
+            self.status_format(out="running\tonly-two-fields\n"),
+        ], code=1, out="", err="Error: unexpected Docker status output for devbox.\n")
+
     def test_existing_container_commands_and_exit_status(self):
         self.env_file.unlink()  # Resuming does not revalidate the creation settings.
         for command in ("start", "stop", "restart"):
@@ -284,6 +322,9 @@ class Contract(unittest.TestCase):
                 with self.subTest(args=args):
                     self.check_cli(args, code=1, err="Error: another command is already running.\n")
             self.check_cli(["status"], [lookup(result="")], out="No devbox container found.\n")
+            self.check_cli(["status", "--json"], [self.status_format(out="")],
+                           out='{"version":1,"profiles":[{"profile":"ide","container":"devbox",'
+                               '"state":"absent","image":null,"status":null}]}\n')
         self.check_cli(["start"], [lookup(), docker("start", OLD)])
 
     def test_separate_installations_share_lock_while_waiting_for_confirmation(self):

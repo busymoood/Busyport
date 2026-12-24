@@ -40,7 +40,12 @@ pub(crate) enum Action {
     /// Manage the shared host Git identity.
     Git(GitAction),
     /// Show the profile's Docker container table or absence.
-    Status,
+    ///
+    /// With `json`, print a compact machine-readable status object on stdout.
+    Status {
+        /// Whether to print the JSON representation instead of the table.
+        json: bool,
+    },
     /// Start an existing container or create it from the profile image.
     Start,
     /// `busygo rust` / `busygo note`: start the profile and open Zsh.
@@ -94,7 +99,7 @@ impl Action {
                 | Self::Version
                 | Self::Config
                 | Self::Git(GitAction::Status | GitAction::Key)
-                | Self::Status
+                | Self::Status { .. }
                 | Self::Shell(_)
                 | Self::Logs(_)
         )
@@ -218,6 +223,23 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
             );
             Action::Switch(tag.into_owned())
         }
+        "status" => {
+            let mut json = false;
+            for option in args {
+                match option.to_string_lossy().as_ref() {
+                    "--json" if !json => json = true,
+                    _ => {
+                        let prefix = match profile {
+                            Profile::Ide => "",
+                            Profile::Rust => "rust ",
+                            Profile::Note => "note ",
+                        };
+                        bail!("usage: {program} {prefix}status [--json]");
+                    }
+                }
+            }
+            Action::Status { json }
+        }
         "uninstall" => {
             let (mut all, mut purge) = (false, false);
             for option in args {
@@ -233,7 +255,6 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
         other => {
             let (name, action) = match other {
                 "" | "start" => ("start", Action::Start),
-                "status" => (other, Action::Status),
                 "stop" => (other, Action::Stop),
                 "restart" => (other, Action::Restart),
                 "update" => (other, Action::Update),
@@ -263,6 +284,46 @@ mod tests {
         for invalid in ["", "-dev", ".dev", "dev/jfi", "é"] {
             assert!(!valid_tag(invalid), "{invalid}");
         }
+    }
+
+    /// Checks `status` accepts only the optional `--json` flag on every profile.
+    #[test]
+    fn status_parses_json_flag() {
+        assert_eq!(
+            parse("busygo", vec!["status".into()]).unwrap(),
+            (Profile::Ide, Action::Status { json: false })
+        );
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["rust".into(), "status".into(), "--json".into()]
+            )
+            .unwrap(),
+            (Profile::Rust, Action::Status { json: true })
+        );
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["note".into(), "status".into(), "--json".into()]
+            )
+            .unwrap(),
+            (Profile::Note, Action::Status { json: true })
+        );
+        for args in [
+            vec!["status".into(), "--json".into(), "--json".into()],
+            vec!["status".into(), "extra".into()],
+        ] {
+            assert!(parse("busygo", args).is_err());
+        }
+        assert!(
+            parse(
+                "busygo",
+                vec!["rust".into(), "status".into(), "extra".into()]
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("usage: busygo rust status [--json]")
+        );
     }
 
     /// Checks that profile shortcuts open Zsh while `start` stays in background.
