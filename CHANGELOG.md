@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-24
+
+### Added
+- Add read-only `busygo doctor` command reporting Docker availability, configuration, workspace and share paths, env-file permissions, Docker socket presence, and image architecture per profile. Supports `--json`, `--all` for IDE, Rust, and Notes profiles, and per-profile exposure flags for Docker socket, host share, SSH agent, and AI credentials. Includes shared JSON string escaping, documentation, and unit/contract tests. (c7e5952)
+- Add `busygo status --all` to report IDE, Rust, and Notes profiles in fixed order, with labelled sections and a single versioned JSON object for `--all --json`. Rejects `--all` for the `rust` and `note` subcommands. (d53803f)
+- Add `busygo status --json` for versioned machine-readable status output containing container state, image, and status. (4f41cf2)
+- Add `busygo git` commands to initialize, inspect, edit, enable/disable signing, and print the shared public key stored in `~/.config/busyport`. Mounts the shared directory read-only into IDE and Rust containers, includes the shared gitconfig from the writable global config, and warns when the signing key is unavailable. (71f7d3d)
+- Support `busygo note switch` for `notes`, `preview-notes`, and `notes-vX.Y.Z` tags with validation before invoking Docker, preserving the vault and editor volume. Includes help, profile docs, contract tests, and preview switching/update/rollback documentation. (d7bd0be)
+- Enable C and C++ debugging in Neovim with LLDB, and Rust Cargo target debugging with rustaceanvim and LLDB. (c546ea1, f5b494a, ecd8776, a89f649)
+- Add Neovim swap-file handling for Markdown notes, checking swap ownership and offering recovery/deletion or warning when another session may own the note. (d88e918)
+- Add Leaf terminal Markdown preview tool with architecture-specific SHA256 verification and an offline smoke test. (cf7a652)
+- Add Codex CLI to workspace images via a pinned, checksum-verified installer, with build verification, build-script version reporting, and documentation. (a6c4fb8)
+- Add merge request description AI action. (e63f5de)
+
+### Changed
+- Bump busygo version to 2.2.0. (f7848f0)
+- Route CLI output through an injectable console abstraction, move failure status handling to a shared exit module, and prefix warnings consistently with `warning:`. (aaa4b2f)
+- Split profile Dockerfiles and build with Buildx Bake: extract shared base into `Dockerfile.common`, use `Dockerfile.ide`, `Dockerfile.notes`, and `Dockerfile.rust`, and add `docker-bake.hcl`. Updates CI scripts, checks workflow, and documentation. (0ef0e4b)
+- Remove `GIT_USER_NAME` and `GIT_USER_EMAIL` from `.ai.env.example`, update Dev Container setup and documentation. (71f7d3d)
+
+### Fixed
+- Handle swap files from previous or external sessions for Markdown notes. (d88e918)
+
 ## [2.1.0] - 2026-12-20
 
 ### Added
