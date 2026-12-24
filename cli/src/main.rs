@@ -7,8 +7,8 @@
 //!
 //! Command-line parsing lives in [`args`], configuration in [`config`],
 //! profile-specific mounts in [`profile`], Docker process helpers in
-//! [`mod@docker`], container replacement in [`replace`] and cleanup in
-//! [`uninstall`].
+//! [`mod@docker`], container replacement in [`replace`], status rendering in
+//! [`status`] and cleanup in [`uninstall`].
 
 mod args;
 mod config;
@@ -16,6 +16,7 @@ mod docker;
 mod git;
 mod profile;
 mod replace;
+mod status;
 mod uninstall;
 
 use std::env;
@@ -109,6 +110,9 @@ fn run() -> Result<()> {
         _ => {}
     }
     let mut settings = Settings::load(&config, profile)?;
+    if let Action::Status { json } = &action {
+        return status::run(profile, *json);
+    }
     let name = profile.name();
     let filter = format!("name=^/{name}$");
     let id = query(&["container", "ls", "-aq", "--filter", &filter])
@@ -125,16 +129,6 @@ fn run() -> Result<()> {
         settings = Settings::load(&Config::load(home)?, profile)?;
     }
     match action {
-        Action::Status if id.is_empty() => println!("No {name} container found."),
-        Action::Status => docker::run(&mut docker(&[
-            "container",
-            "ls",
-            "-a",
-            "--filter",
-            &filter,
-            "--format",
-            r"table {{.Names}}\t{{.Image}}\t{{.Status}}",
-        ]))?,
         Action::Start | Action::Connect => {
             if id.is_empty() {
                 let image = profile.image();

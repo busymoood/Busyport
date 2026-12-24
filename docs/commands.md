@@ -10,6 +10,7 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 | `busygo shell` | Connect to a running container |
 | `busygo shell git status` | Run a command inside the container |
 | `busygo status` | Show the image and status |
+| `busygo status --json` | Print the same state as a machine-readable object |
 | `busygo logs -f --tail 100` | Follow the last 100 log lines and new output |
 | `busygo stop` | Stop the container |
 | `busygo restart` | Restart with the same settings |
@@ -27,6 +28,21 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 
 Save your work before `update`, `recreate` or `switch`. Changes outside
 mounts are lost on replacement. [Upgrade the executable separately](installation.md#install-or-upgrade).
+
+## Machine-readable status
+
+`busygo [rust | note] status --json` prints one compact JSON object on stdout,
+with no other text. An absent container is reported with `"state":"absent"`
+and exit status `0`; Docker failures still print to stderr and exit non-zero without writing JSON.
+
+```json
+{"version":1,"profiles":[{"profile":"ide","container":"devbox","state":"running","image":"ghcr.io/busymoood/docker-ide:latest","status":"Up 5 minutes"}]}
+```
+
+`profile` is `ide`, `rust` or `note`. For a present container, `state` is
+Docker's raw state (`running`, `exited`, `created`, …), and `image` and
+`status` are the values shown by `docker ps`. `version` identifies the schema
+so consumers can follow additions.
 
 ## Cleanup
 
