@@ -16,6 +16,7 @@ Usage: busygo [rust | note] [command]
   git signing key       Print the selected public key
 
   status [--json]       Show container image and status; --all for every profile
+  doctor [--json]       Report diagnostics; --all for every profile
   stop | restart        Stop or restart the container
   logs [options]        Show Docker logs
   update                Pull the current image and replace if changed

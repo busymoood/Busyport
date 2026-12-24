@@ -8,12 +8,14 @@
 //! Command-line parsing lives in [`args`], configuration in [`config`],
 //! profile-specific mounts in [`profile`], Docker process helpers in
 //! [`mod@docker`], container replacement in [`replace`], status rendering in
-//! [`status`] and cleanup in [`uninstall`].
+//! [`status`], read-only diagnostics in [`doctor`] and cleanup in [`uninstall`].
 
 mod args;
 mod config;
 mod docker;
+mod doctor;
 mod git;
+mod json;
 mod profile;
 mod replace;
 mod status;
@@ -98,6 +100,9 @@ fn run() -> Result<()> {
         let _guard = lock(home)?;
         return uninstall::uninstall(profile, all, purge);
     }
+    if let Action::Doctor { json, all } = &action {
+        return doctor::run(home, profile, *json, *all);
+    }
     let guard = action.mutates().then(|| lock(home)).transpose()?;
     if let Action::Git(command) = action {
         return git::run(home, command);
@@ -179,6 +184,9 @@ fn main() -> ExitCode {
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
+            if let Some(status) = error.downcast_ref::<doctor::Exit>() {
+                return status.0;
+            }
             if let Some(status) = error.downcast_ref::<docker::Reported>() {
                 return status.0;
             }

@@ -12,6 +12,8 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 | `busygo status` | Show the image and status |
 | `busygo status --json` | Print the same state as a machine-readable object |
 | `busygo status --all` | Show IDE, Rust and Notes in that order (`--all --json` for one object) |
+| `busygo doctor` | Report Docker, path, mount, image and exposure diagnostics without changing anything |
+| `busygo doctor --all --json` | Print diagnostics and exposures for all profiles as JSON |
 | `busygo logs -f --tail 100` | Follow the last 100 log lines and new output |
 | `busygo stop` | Stop the container |
 | `busygo restart` | Restart with the same settings |
@@ -36,8 +38,22 @@ mounts are lost on replacement. [Upgrade the executable separately](installation
 with no other text. An absent container is reported with `"state":"absent"`
 and exit status `0`; Docker failures still print to stderr and exit non-zero without writing JSON.
 
+The examples in this section are pretty-printed for readability; the command
+itself prints each object on a single line.
+
 ```json
-{"version":1,"profiles":[{"profile":"ide","container":"devbox","state":"running","image":"ghcr.io/busymoood/docker-ide:latest","status":"Up 5 minutes"}]}
+{
+  "version": 1,
+  "profiles": [
+    {
+      "profile": "ide",
+      "container": "devbox",
+      "state": "running",
+      "image": "ghcr.io/busymoood/docker-ide:latest",
+      "status": "Up 5 minutes"
+    }
+  ]
+}
 ```
 
 Without a profile prefix, `--all` adds the Rust and Notes profiles after the
@@ -48,6 +64,47 @@ rejected with `busygo rust status` or `busygo note status`.
 Docker's raw state (`running`, `exited`, `created`, …), and `image` and
 `status` are the values shown by `docker ps`. `version` identifies the schema
 so consumers can follow additions.
+
+## Diagnostics
+
+`busygo doctor` checks Docker availability and server platform, configuration,
+workspace and host-share directories, the environment file permissions (never
+its contents), the Docker socket, and each profile image's architecture.
+The default profile is the IDE; `busygo rust doctor` and `busygo note doctor`
+check one profile, while `busygo doctor --all` covers IDE, Rust and Notes in
+that order. Use `--json` for the machine-readable report.
+
+The report exits with status `0` when every check is `ok`, `info` or
+`warning`, and `1` when at least one check is an `error`. The report is still
+printed on stdout in both cases. Findings use the severities `ok`, `info`,
+`warning` and `error`; `busygo doctor --all --json` also returns an
+`exposures` entry per profile:
+
+```json
+{
+  "version": 1,
+  "checks": [
+    {
+      "id": "docker",
+      "profile": null,
+      "status": "ok",
+      "message": "Docker server reachable (linux/amd64)."
+    }
+  ],
+  "exposures": [
+    {
+      "profile": "ide",
+      "docker_socket": true,
+      "host_share": true,
+      "ssh_agent": false,
+      "ai_credentials": true
+    }
+  ]
+}
+```
+
+`exposures` lists whether the profile can expose the Docker socket, host share,
+SSH agent and AI credentials. Notes reports `false` for all four.
 
 ## Cleanup
 

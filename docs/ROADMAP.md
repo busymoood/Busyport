@@ -53,7 +53,7 @@ container until `docker start` succeeds. If creation or startup fails, BusyGo
 attempts to restore the previous container's name and running or stopped state.
 [Rollback cannot undo writes to mounts](architecture.md).
 
-- [ ] Add `busygo doctor` to report Docker availability, image architecture,
+- [x] Add `busygo doctor` to report Docker availability, image architecture,
       workspace permissions and mount problems without printing secrets.
 - [ ] Keep the backup until the replacement passes a bounded readiness check
       after `docker start`. Trigger rollback if the check fails or times out.
@@ -61,7 +61,7 @@ attempts to restore the previous container's name and running or stopped state.
       tool state before changing defaults. BusyGo and Dev Containers currently
       use separate IDE volumes (`devbox-local` and `devbox-home`) and Rust
       volumes (`devbox-rust-local` and `devbox-rust-home`).
-- [ ] Show which profiles expose the Docker socket, SSH agent or AI credentials.
+- [x] Show which profiles expose the Docker socket, SSH agent or AI credentials.
 - [ ] Make each permission configurable and document the impact on existing users.
 
 **Acceptance test:** simulate a replacement that starts successfully and exits
