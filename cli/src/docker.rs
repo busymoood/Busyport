@@ -15,6 +15,8 @@ use std::process::{Command, ExitCode, ExitStatus, Stdio};
 use anyhow::{Context, Result};
 
 use crate::args::Profile;
+use crate::console::Console;
+use crate::exit::Exit;
 
 /// Creates a `docker` command with the provided arguments.
 ///
@@ -27,24 +29,6 @@ pub(crate) fn docker(args: &[&str]) -> Command {
     cmd
 }
 
-/// Marks a Docker failure whose diagnostic has already been printed.
-///
-/// Docker inherits stderr for most commands, so it normally writes its own
-/// error before exiting non-zero. [`Reported`] carries the process exit code
-/// through `anyhow` without printing a second, redundant error message.
-#[derive(Debug)]
-pub(crate) struct Reported(
-    /// Process exit code to return after Docker has printed its diagnostic.
-    pub(crate) ExitCode,
-);
-
-impl std::fmt::Display for Reported {
-    /// Returns a short description for the already-displayed Docker error.
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("docker command failed")
-    }
-}
-
 /// Converts a failure from a helper that already inherited stderr to exit code 1.
 ///
 /// Container creation and initial startup are treated as a single high-level
@@ -52,14 +36,14 @@ impl std::fmt::Display for Reported {
 /// than a Docker-specific code such as `125`. Non-Docker errors pass through
 /// unchanged so their original message and lazy status remain intact.
 pub(crate) fn normalize_failure(error: anyhow::Error) -> anyhow::Error {
-    if error.is::<Reported>() {
-        anyhow::Error::msg(Reported(ExitCode::FAILURE))
+    if error.is::<Exit>() {
+        anyhow::Error::msg(Exit::failure())
     } else {
         error
     }
 }
 
-/// Checks a Docker process status and converts failure into [`Reported`].
+/// Checks a Docker process status and converts failure into [`Exit`].
 ///
 /// A terminated process gets the conventional `128 + signal` status. Codes
 /// that do not fit in a byte fall back to `1` rather than wrapping silently.
@@ -68,7 +52,7 @@ fn check(status: ExitStatus) -> Result<()> {
         let code = status
             .code()
             .unwrap_or_else(|| 128 + status.signal().unwrap_or(1));
-        return Err(anyhow::Error::msg(Reported(ExitCode::from(
+        return Err(anyhow::Error::msg(Exit(ExitCode::from(
             u8::try_from(code).unwrap_or(1),
         ))));
     }
@@ -187,11 +171,11 @@ fn has_managed_volumes(layout: &str) -> bool {
 /// Returns an error if creation fails, startup fails, or `docker` cannot be
 /// launched. A Docker failure is normalized to exit status `1` so the CLI
 /// reports one consistent failure code for creating the environment.
-pub(crate) fn create_and_start(cmd: &mut Command) -> Result<()> {
+pub(crate) fn create_and_start(cmd: &mut Command, console: &mut Console) -> Result<()> {
     let id = capture(cmd).map_err(normalize_failure)?;
     if let Err(err) = quiet(&["start", &id]) {
         if remove_container(&id, true).is_err() {
-            eprintln!("Could not remove container {id}.");
+            console.warn(format_args!("Could not remove container {id}."))?;
         }
         return Err(normalize_failure(err));
     }

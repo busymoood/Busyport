@@ -8,6 +8,7 @@
 use anyhow::{Result, bail};
 
 use crate::args::Profile;
+use crate::console::Console;
 use crate::docker::{docker, query, run as docker_run};
 use crate::json::push_string;
 
@@ -43,23 +44,23 @@ enum State {
 /// Returns an error if Docker cannot be queried, exits unsuccessfully, or
 /// returns malformed status output in JSON mode. JSON output is only printed
 /// after every requested profile has been collected.
-pub(crate) fn run(profile: Profile, json: bool, all: bool) -> Result<()> {
+pub(crate) fn run(profile: Profile, json: bool, all: bool, console: &mut Console) -> Result<()> {
     if json {
-        show_json(profile, all)
+        show_json(profile, all, console)
     } else if all {
         for (index, profile) in [Profile::Ide, Profile::Rust, Profile::Note]
             .into_iter()
             .enumerate()
         {
             if index > 0 {
-                println!();
+                console.println("")?;
             }
-            println!("{}:", heading(profile));
-            show_table(profile)?;
+            console.println(format_args!("{}:", heading(profile)))?;
+            show_table(profile, console)?;
         }
         Ok(())
     } else {
-        show_table(profile)
+        show_table(profile, console)
     }
 }
 
@@ -73,12 +74,12 @@ fn heading(profile: Profile) -> &'static str {
 }
 
 /// Prints the preserved human-readable status output.
-fn show_table(profile: Profile) -> Result<()> {
+fn show_table(profile: Profile, console: &mut Console) -> Result<()> {
     let name = profile.name();
     let filter = format!("name=^/{name}$");
     let id = query(&["container", "ls", "-aq", "--filter", &filter])?;
     if id.is_empty() {
-        println!("No {name} container found.");
+        console.println(format_args!("No {name} container found."))?;
         return Ok(());
     }
     docker_run(&mut docker(&[
@@ -93,7 +94,7 @@ fn show_table(profile: Profile) -> Result<()> {
 }
 
 /// Queries the requested profiles and prints one JSON status object.
-fn show_json(profile: Profile, all: bool) -> Result<()> {
+fn show_json(profile: Profile, all: bool, console: &mut Console) -> Result<()> {
     let profiles: Vec<Profile> = if all {
         vec![Profile::Ide, Profile::Rust, Profile::Note]
     } else {
@@ -103,7 +104,7 @@ fn show_json(profile: Profile, all: bool) -> Result<()> {
     for profile in profiles {
         statuses.push((profile, query_state(profile)?));
     }
-    println!("{}", render_json(&statuses));
+    console.println(render_json(&statuses))?;
     Ok(())
 }
 

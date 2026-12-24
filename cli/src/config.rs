@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::args::Profile;
+use crate::console::Console;
 use anyhow::{Context, Result, ensure};
 
 /// Configuration key for the standard IDE projects directory.
@@ -165,19 +166,18 @@ impl<'a> Config<'a> {
     /// # Errors
     ///
     /// Returns an error if writing to stdout fails.
-    pub(crate) fn show(&self) -> Result<()> {
-        let mut out = io::stdout().lock();
-        writeln!(out, "Configuration: {}", self.file.display())?;
+    pub(crate) fn show(&self, console: &mut Console) -> Result<()> {
+        console.println(format_args!("Configuration: {}", self.file.display()))?;
         for (key, path) in [
             (WORKSPACE, self.workspace()),
             (SHARE, self.share()),
             (ENV_FILE, self.env_file()),
         ] {
-            writeln!(out, "{key}={}", path.display())?;
+            console.println(format_args!("{key}={}", path.display()))?;
         }
         for key in ["DEVBOX_RUST_WORKSPACE", "DEVBOX_NOTES_WORKSPACE"] {
             if let Some(path) = self.get(key) {
-                writeln!(out, "{key}={}", path.display())?;
+                console.println(format_args!("{key}={}", path.display()))?;
             }
         }
         Ok(())
@@ -196,13 +196,20 @@ impl<'a> Config<'a> {
     /// Returns an error if prompting is cancelled, path validation fails, a
     /// directory or file cannot be created, or the configuration cannot be
     /// saved.
-    pub(crate) fn init(&self) -> Result<()> {
+    pub(crate) fn init(&self, console: &mut Console) -> Result<()> {
         if self.needs_setup() {
-            let workspace = self.prepare(self.workspace(), self.get(WORKSPACE).is_none())?;
+            let workspace =
+                self.prepare(self.workspace(), self.get(WORKSPACE).is_none(), console)?;
             self.save_workspace(workspace)?;
-            println!("Configuration saved to {}.", self.file.display());
+            console.println(format_args!(
+                "Configuration saved to {}.",
+                self.file.display()
+            ))?;
         } else {
-            println!("Keeping existing configuration: {}", self.file.display());
+            console.println(format_args!(
+                "Keeping existing configuration: {}",
+                self.file.display()
+            ))?;
         }
         Ok(())
     }
@@ -260,7 +267,7 @@ impl<'a> Config<'a> {
     /// # Errors
     ///
     /// Returns an error if prompting is cancelled or preparation/saving fails.
-    pub(crate) fn setup(&self, profile: Profile) -> Result<()> {
+    pub(crate) fn setup(&self, profile: Profile, console: &mut Console) -> Result<()> {
         let configured = if profile == Profile::Rust {
             self.get("DEVBOX_RUST_WORKSPACE")
         } else {
@@ -268,10 +275,10 @@ impl<'a> Config<'a> {
         }
         .or_else(|| self.get(WORKSPACE));
         if let Some(path) = configured {
-            self.prepare(path, false)?;
+            self.prepare(path, false, console)?;
             return Ok(());
         }
-        let workspace = self.prepare(self.workspace(), true)?;
+        let workspace = self.prepare(self.workspace(), true, console)?;
         self.save_workspace(workspace)
     }
 
@@ -293,9 +300,15 @@ impl<'a> Config<'a> {
     ///
     /// Returns an error for cancelled input, relative/invalid paths, unreadable
     /// environment files, or filesystem creation failures.
-    fn prepare(&self, mut workspace: PathBuf, prompt: bool) -> Result<PathBuf> {
+    fn prepare(
+        &self,
+        mut workspace: PathBuf,
+        prompt: bool,
+        console: &mut Console,
+    ) -> Result<PathBuf> {
         if prompt && io::stdin().is_terminal() {
-            eprint!("Projects directory [~/devbox/workspaces]: ");
+            console.eprint("Projects directory [~/devbox/workspaces]: ")?;
+            console.flush()?;
             let mut answer = String::new();
             ensure!(io::stdin().read_line(&mut answer)? != 0, "setup cancelled.");
             let answer = answer.trim_end_matches(['\n', '\r']);

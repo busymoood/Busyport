@@ -8,6 +8,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail, ensure};
 
 use crate::args::GitAction;
+use crate::console::Console;
 
 pub(crate) const DIRECTORY: &str = ".config/busyport";
 const SIGNING_KEY: &str = "~/.config/busyport/signing_key.pub";
@@ -30,19 +31,19 @@ fn get(mut git: Command, key: &str) -> Result<String> {
     }
 }
 
-fn prompt(question: &str) -> Result<String> {
-    print!("{question} ");
-    io::stdout().flush()?;
+fn prompt(console: &mut Console, question: &str) -> Result<String> {
+    console.print(format_args!("{question} "))?;
+    console.flush()?;
     let mut line = String::new();
     ensure!(io::stdin().read_line(&mut line)? > 0, "input cancelled");
     Ok(line.trim().to_owned())
 }
 
-fn identity(key: &str, label: &str) -> Result<String> {
+fn identity(console: &mut Console, key: &str, label: &str) -> Result<String> {
     let mut git = Command::new("git");
     git.args(["config", "--global", "--includes"]);
     let default = get(git, key)?;
-    let answer = prompt(&format!("{label} [{default}]:"))?;
+    let answer = prompt(console, &format!("{label} [{default}]:"))?;
     let value = if answer.is_empty() { default } else { answer };
     ensure!(!value.is_empty(), "{label} is required");
     Ok(value)
@@ -65,12 +66,12 @@ fn agent_keys() -> Result<Vec<String>> {
     Ok(keys)
 }
 
-fn select_key() -> Result<String> {
+fn select_key(console: &mut Console) -> Result<String> {
     let keys = agent_keys()?;
     for (i, key) in keys.iter().enumerate() {
-        println!("{}. {key}", i + 1);
+        console.println(format_args!("{}. {key}", i + 1))?;
     }
-    let answer = prompt("Select SSH signing key [1]:")?;
+    let answer = prompt(console, "Select SSH signing key [1]:")?;
     let index = if answer.is_empty() {
         1
     } else {
@@ -95,10 +96,10 @@ fn public_key(path: &Path) -> Result<String> {
     Ok(key.to_owned())
 }
 
-fn status(file: &Path, key_path: &Path) -> Result<()> {
-    println!("Configuration: {}", file.display());
+fn status(console: &mut Console, file: &Path, key_path: &Path) -> Result<()> {
+    console.println(format_args!("Configuration: {}", file.display()))?;
     if !file.is_file() {
-        println!("No shared Git identity. Run busygo git init.");
+        console.println("No shared Git identity. Run busygo git init.")?;
         return Ok(());
     }
     for key in [
@@ -109,7 +110,10 @@ fn status(file: &Path, key_path: &Path) -> Result<()> {
         "tag.gpgsign",
     ] {
         let value = get(config(file), key)?;
-        println!("{key}: {}", if value.is_empty() { "unset" } else { &value });
+        console.println(format_args!(
+            "{key}: {}",
+            if value.is_empty() { "unset" } else { &value }
+        ))?;
     }
     if get(config(file), "user.signingkey")? == SIGNING_KEY {
         let key = public_key(key_path)?;
@@ -118,7 +122,7 @@ fn status(file: &Path, key_path: &Path) -> Result<()> {
             .arg(key_path)
             .output()?;
         ensure!(fingerprint.status.success(), "invalid SSH public key");
-        print!("{}", String::from_utf8_lossy(&fingerprint.stdout));
+        console.print(String::from_utf8_lossy(&fingerprint.stdout))?;
         let loaded = match agent_keys() {
             Ok(keys)
                 if keys
@@ -130,18 +134,18 @@ fn status(file: &Path, key_path: &Path) -> Result<()> {
             Ok(_) => "missing",
             Err(_) => "agent unavailable or empty",
         };
-        println!("SSH signing key: {loaded}");
+        console.println(format_args!("SSH signing key: {loaded}"))?;
     }
     Ok(())
 }
 
 /// Manage the host configuration independently of Docker and profile settings.
-pub(crate) fn run(home: &Path, action: GitAction) -> Result<()> {
+pub(crate) fn run(home: &Path, action: GitAction, console: &mut Console) -> Result<()> {
     let dir = home.join(DIRECTORY);
     let file = dir.join("gitconfig");
     let key_path = dir.join("signing_key.pub");
     if action == GitAction::Status {
-        return status(&file, &key_path);
+        return status(console, &file, &key_path);
     }
     ensure!(
         action == GitAction::Init || file.is_file(),
@@ -154,9 +158,9 @@ pub(crate) fn run(home: &Path, action: GitAction) -> Result<()> {
                 !file.try_exists()?,
                 "configuration exists; use busygo git edit"
             );
-            settings.push(("user.name", identity("user.name", "Name")?));
-            settings.push(("user.email", identity("user.email", "Email")?));
-            match prompt("Sign commits and tags with SSH? [y/N]")?
+            settings.push(("user.name", identity(console, "user.name", "Name")?));
+            settings.push(("user.email", identity(console, "user.email", "Email")?));
+            match prompt(console, "Sign commits and tags with SSH? [y/N]")?
                 .to_lowercase()
                 .as_str()
             {
@@ -173,12 +177,12 @@ pub(crate) fn run(home: &Path, action: GitAction) -> Result<()> {
             return Ok(());
         }
         GitAction::Key => {
-            println!("{}", public_key(&key_path)?);
+            console.println(public_key(&key_path)?)?;
             return Ok(());
         }
         GitAction::Status => unreachable!("handled above"),
     };
-    let key = enable.then(select_key).transpose()?;
+    let key = enable.then(|| select_key(console)).transpose()?;
     if enable {
         settings.push(("gpg.format", "ssh".into()));
         settings.push(("user.signingkey", SIGNING_KEY.into()));
@@ -198,7 +202,7 @@ pub(crate) fn run(home: &Path, action: GitAction) -> Result<()> {
             io::copy(&mut input, &mut output)?;
         }
         drop(output);
-        save(&staged, &file, settings, key.as_deref())
+        save(console, &staged, &file, settings, key.as_deref())
     })();
     if result.is_err() {
         let _ = fs::remove_file(staged);
@@ -207,6 +211,7 @@ pub(crate) fn run(home: &Path, action: GitAction) -> Result<()> {
 }
 
 fn save(
+    console: &mut Console,
     staged: &Path,
     file: &Path,
     settings: Vec<(&str, String)>,
@@ -224,6 +229,6 @@ fn save(
         fs::rename(temp, file.with_file_name("signing_key.pub"))?;
     }
     fs::rename(staged, file)?;
-    println!("Saved {}", file.display());
+    console.println(format_args!("Saved {}", file.display()))?;
     Ok(())
 }

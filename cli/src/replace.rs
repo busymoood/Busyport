@@ -12,6 +12,7 @@ use std::process::Command;
 use anyhow::{Result, bail, ensure};
 
 use crate::args::Action;
+use crate::console::Console;
 use crate::docker::{create_and_start, docker, normalize_failure, query, quiet, run};
 use crate::profile::{REPO, Settings};
 
@@ -59,7 +60,13 @@ fn same_image(id: &str, image: &str) -> Result<bool> {
 /// Docker pull/inspect failures, invalid paths or environment files, or a
 /// failed create/start/rollback. The old container is preserved when
 /// validation fails; writes to mounted data cannot be rolled back.
-pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &str) -> Result<()> {
+pub(crate) fn replace(
+    settings: &Settings,
+    action: &Action,
+    id: &str,
+    program: &str,
+    console: &mut Console,
+) -> Result<()> {
     let name = settings.profile.name();
     let current = if id.is_empty() {
         settings.profile.image()
@@ -83,18 +90,20 @@ pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &
         run(&mut docker(&["pull", &image]))?;
         if !id.is_empty() && image == current && same_image(id, &image)? {
             quiet(&["start", id])?;
-            println!("{name} is already using the latest image for {image}.");
+            console.println(format_args!(
+                "{name} is already using the latest image for {image}."
+            ))?;
             return Ok(());
         }
     }
 
-    let mut create = settings.create_command(&image)?;
+    let mut create = settings.create_command(&image, console)?;
     if id.is_empty() {
-        create_and_start(&mut create)?;
+        create_and_start(&mut create, console)?;
     } else {
-        swap(name, id, &mut create)?;
+        swap(name, id, &mut create, console)?;
     }
-    println!("Started {name} with {image}.");
+    console.println(format_args!("Started {name} with {image}."))?;
     Ok(())
 }
 
@@ -114,7 +123,7 @@ pub(crate) fn replace(settings: &Settings, action: &Action, id: &str, program: &
 /// rollback fails. Rollback failures identify the backup name so it can be
 /// recovered manually. Docker failures already reported by Docker are
 /// normalized to status `1`.
-fn swap(name: &str, id: &str, create: &mut Command) -> Result<()> {
+fn swap(name: &str, id: &str, create: &mut Command, console: &mut Console) -> Result<()> {
     let running = inspect(id, "{{.State.Running}}")? == "true";
     let backup = format!("{name}-backup-{id}");
     if running {
@@ -126,14 +135,14 @@ fn swap(name: &str, id: &str, create: &mut Command) -> Result<()> {
         }
         return Err(normalize_failure(err));
     }
-    if let Err(err) = create_and_start(create) {
+    if let Err(err) = create_and_start(create, console) {
         if run(&mut docker(&["rename", id, name])).is_err() {
             bail!("could not restore the previous container's name ({backup}).");
         }
         if running && quiet(&["start", id]).is_err() {
             bail!("restored {name} but could not restart it ({id}).");
         }
-        eprintln!("The previous container was restored.");
+        console.warn("The previous container was restored.")?;
         return Err(err);
     }
     crate::docker::remove_container(id, false)

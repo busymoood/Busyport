@@ -12,8 +12,10 @@
 
 mod args;
 mod config;
+mod console;
 mod docker;
 mod doctor;
+mod exit;
 mod git;
 mod json;
 mod profile;
@@ -30,6 +32,7 @@ use std::process::{ExitCode, Stdio};
 use anyhow::{Context, Result, bail, ensure};
 use args::Action;
 use config::Config;
+use console::Console;
 use docker::{create_and_start, docker, query, shell};
 use profile::Settings;
 
@@ -80,17 +83,17 @@ fn lock(home: &Path) -> Result<File> {
 ///
 /// Returns an error for invalid arguments, missing `HOME`, unreadable or
 /// invalid configuration, Docker failures, or unsafe uninstall requests.
-fn run() -> Result<()> {
+fn run(console: &mut Console) -> Result<()> {
     let mut args = env::args_os();
     let program = args.next().context("missing executable name")?;
     let program = program.to_string_lossy();
     let (profile, action) = args::parse(&program, args.collect())?;
     if action == Action::Version {
-        println!("busygo {}", env!("CARGO_PKG_VERSION"));
+        console.println(format_args!("busygo {}", env!("CARGO_PKG_VERSION")))?;
         return Ok(());
     }
     if action == Action::Help {
-        print!("{}", include_str!("help.txt"));
+        console.print(include_str!("help.txt"))?;
         return Ok(());
     }
     let home = env::var_os("HOME").context("HOME is unset")?;
@@ -98,25 +101,25 @@ fn run() -> Result<()> {
     ensure!(home.is_absolute(), "HOME must be an absolute path.");
     if let Action::Uninstall { all, purge } = action {
         let _guard = lock(home)?;
-        return uninstall::uninstall(profile, all, purge);
+        return uninstall::uninstall(profile, all, purge, console);
     }
     if let Action::Doctor { json, all } = &action {
-        return doctor::run(home, profile, *json, *all);
+        return doctor::run(home, profile, *json, *all, console);
     }
     let guard = action.mutates().then(|| lock(home)).transpose()?;
     if let Action::Git(command) = action {
-        return git::run(home, command);
+        return git::run(home, command, console);
     }
     let config = Config::load(home)?;
     match action {
-        Action::Config => return config.show(),
-        Action::Init => return config.init(),
+        Action::Config => return config.show(console),
+        Action::Init => return config.init(console),
         Action::Edit => return config.edit(),
         _ => {}
     }
     let mut settings = Settings::load(&config, profile)?;
     if let Action::Status { json, all } = &action {
-        return status::run(profile, *json, *all);
+        return status::run(profile, *json, *all, console);
     }
     let name = profile.name();
     let filter = format!("name=^/{name}$");
@@ -130,14 +133,14 @@ fn run() -> Result<()> {
         )
         && config.needs_setup()
     {
-        config.setup(profile)?;
+        config.setup(profile, console)?;
         settings = Settings::load(&Config::load(home)?, profile)?;
     }
     match action {
         Action::Start | Action::Connect => {
             if id.is_empty() {
                 let image = profile.image();
-                let mut create = settings.create_command(&image)?;
+                let mut create = settings.create_command(&image, console)?;
                 if !docker(&["image", "inspect", &image])
                     .stdout(Stdio::null())
                     .stderr(Stdio::null())
@@ -146,8 +149,8 @@ fn run() -> Result<()> {
                 {
                     docker::run(&mut docker(&["pull", &image]))?;
                 }
-                create_and_start(&mut create)?;
-                println!("Started {name} with {image}.");
+                create_and_start(&mut create, console)?;
+                console.println(format_args!("Started {name} with {image}."))?;
             } else {
                 docker::run(&mut docker(&["start", &id]))?;
             }
@@ -157,7 +160,7 @@ fn run() -> Result<()> {
             }
         }
         Action::Update | Action::Switch(_) | Action::Recreate => {
-            replace::replace(&settings, &action, &id, &program)?;
+            replace::replace(&settings, &action, &id, &program, console)?;
         }
         other => {
             ensure!(
@@ -178,19 +181,18 @@ fn run() -> Result<()> {
 
 /// Runs the CLI and converts its result into a process exit code.
 ///
-/// Docker failures already reported on stderr keep the Docker exit code.
-/// Other errors are printed with the `Error:` prefix and return `1`.
+/// Commands that already printed their diagnostic return [`exit::Exit`] and
+/// keep their explicit process status without another message. Other errors
+/// are printed once with the `Error:` prefix and return `1`.
 fn main() -> ExitCode {
-    match run() {
+    let mut console = Console::stdio();
+    match run(&mut console) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            if let Some(status) = error.downcast_ref::<doctor::Exit>() {
+            if let Some(status) = error.downcast_ref::<exit::Exit>() {
                 return status.0;
             }
-            if let Some(status) = error.downcast_ref::<docker::Reported>() {
-                return status.0;
-            }
-            eprintln!("Error: {error:#}");
+            let _ = console.error(format_args!("{error:#}"));
             ExitCode::FAILURE
         }
     }
