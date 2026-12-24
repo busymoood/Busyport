@@ -5,12 +5,11 @@
 //! emits one compact object whose `version` field lets consumers follow future
 //! schema additions.
 
-use std::fmt::Write as _;
-
 use anyhow::{Result, bail};
 
 use crate::args::Profile;
 use crate::docker::{docker, query, run as docker_run};
+use crate::json::push_string;
 
 /// Fields requested from Docker for the JSON representation.
 ///
@@ -144,9 +143,9 @@ fn render_json(statuses: &[(Profile, State)]) -> String {
             out.push(',');
         }
         out.push_str("{\"profile\":");
-        push_json_string(&mut out, profile.label());
+        push_string(&mut out, profile.label());
         out.push_str(",\"container\":");
-        push_json_string(&mut out, profile.name());
+        push_string(&mut out, profile.name());
         out.push_str(",\"state\":");
         match state {
             State::Absent => out.push_str("\"absent\",\"image\":null,\"status\":null"),
@@ -155,11 +154,11 @@ fn render_json(statuses: &[(Profile, State)]) -> String {
                 image,
                 status,
             } => {
-                push_json_string(&mut out, state);
+                push_string(&mut out, state);
                 out.push_str(",\"image\":");
-                push_json_string(&mut out, image);
+                push_string(&mut out, image);
                 out.push_str(",\"status\":");
-                push_json_string(&mut out, status);
+                push_string(&mut out, status);
             }
         }
         out.push('}');
@@ -168,39 +167,10 @@ fn render_json(statuses: &[(Profile, State)]) -> String {
     out
 }
 
-/// Appends a JSON string literal, escaping quotes, backslashes and controls.
-fn push_json_string(out: &mut String, value: &str) {
-    out.push('"');
-    for ch in value.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            '\u{08}' => out.push_str("\\b"),
-            '\u{0c}' => out.push_str("\\f"),
-            c if c <= '\u{1f}' => {
-                write!(out, "\\u{:04x}", c as u32).expect("writing to a String cannot fail");
-            }
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{State, push_json_string, render_json};
+    use super::{State, render_json};
     use crate::args::Profile;
-
-    /// Checks JSON string escaping for quotes, backslashes and control bytes.
-    #[test]
-    fn escapes_json_string_values() {
-        let mut out = String::new();
-        push_json_string(&mut out, "a\"b\\c\n\r\t\u{1}é");
-        assert_eq!(out, r#""a\"b\\c\n\r\t\u0001é""#);
-    }
 
     /// Checks the JSON object emitted for a missing container.
     #[test]

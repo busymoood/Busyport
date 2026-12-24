@@ -63,6 +63,13 @@ pub(crate) enum Action {
     Shell(Vec<OsString>),
     /// Pass all arguments verbatim to `docker logs` for the container.
     Logs(Vec<OsString>),
+    /// Report diagnostics and per-profile exposures without changing anything.
+    Doctor {
+        /// Whether to print the JSON representation.
+        json: bool,
+        /// Whether to include IDE, Rust and Notes (default invocation only).
+        all: bool,
+    },
     /// Pull the current image and replace the container if it changed.
     Update,
     /// Recreate the container with the current image and settings.
@@ -102,6 +109,7 @@ impl Action {
                 | Self::Config
                 | Self::Git(GitAction::Status | GitAction::Key)
                 | Self::Status { .. }
+                | Self::Doctor { .. }
                 | Self::Shell(_)
                 | Self::Logs(_)
         )
@@ -246,6 +254,27 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
             }
             Action::Status { json, all }
         }
+        "doctor" => {
+            let (mut json, mut all) = (false, false);
+            for option in args {
+                match option.to_string_lossy().as_ref() {
+                    "--json" if !json => json = true,
+                    "--all" if profile != Profile::Ide => {
+                        bail!("--all requires busygo doctor");
+                    }
+                    "--all" if !all => all = true,
+                    _ => {
+                        let (prefix, options) = match profile {
+                            Profile::Ide => ("", "doctor [--all] [--json]"),
+                            Profile::Rust => ("rust ", "doctor [--json]"),
+                            Profile::Note => ("note ", "doctor [--json]"),
+                        };
+                        bail!("usage: {program} {prefix}{options}");
+                    }
+                }
+            }
+            Action::Doctor { json, all }
+        }
         "uninstall" => {
             let (mut all, mut purge) = (false, false);
             for option in args {
@@ -371,6 +400,74 @@ mod tests {
             .unwrap_err()
             .to_string()
             .contains("usage: busygo rust status [--json]")
+        );
+    }
+
+    /// Checks `doctor` parses `--json` and default-profile-only `--all`.
+    #[test]
+    fn doctor_parses_output_flags() {
+        assert_eq!(
+            parse("busygo", vec!["doctor".into()]).unwrap(),
+            (
+                Profile::Ide,
+                Action::Doctor {
+                    json: false,
+                    all: false
+                }
+            )
+        );
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["doctor".into(), "--all".into(), "--json".into()]
+            )
+            .unwrap(),
+            (
+                Profile::Ide,
+                Action::Doctor {
+                    json: true,
+                    all: true
+                }
+            )
+        );
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["note".into(), "doctor".into(), "--json".into()]
+            )
+            .unwrap(),
+            (
+                Profile::Note,
+                Action::Doctor {
+                    json: true,
+                    all: false
+                }
+            )
+        );
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["rust".into(), "doctor".into(), "--all".into()]
+            )
+            .unwrap_err()
+            .to_string(),
+            "--all requires busygo doctor"
+        );
+        assert!(
+            parse(
+                "busygo",
+                vec!["rust".into(), "doctor".into(), "extra".into()]
+            )
+            .unwrap_err()
+            .to_string()
+            .contains("usage: busygo rust doctor [--json]")
+        );
+        assert!(
+            parse(
+                "busygo",
+                vec!["doctor".into(), "--all".into(), "--all".into()]
+            )
+            .is_err()
         );
     }
 

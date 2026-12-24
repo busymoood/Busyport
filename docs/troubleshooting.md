@@ -14,4 +14,6 @@
 | Container exits | `busygo logs --tail 100` |
 
 For Rust or Notes, put `rust` or `note` before the command, for example
-`busygo note logs --tail 100`. Redact tokens and private paths before sharing logs.
+`busygo note logs --tail 100`. Start with `busygo doctor --all` for a read-only
+report of Docker, paths, mounts, image architecture and exposures. Redact
+tokens and private paths before sharing logs.

@@ -341,6 +341,147 @@ class Contract(unittest.TestCase):
                "Rust:\nNo devbox-rust container found.\n\n"
                "Notes:\nNo devbox-note container found.\n")
 
+    def prepare_doctor_paths(self):
+        Path(self.workspace).mkdir(parents=True, exist_ok=True)
+        Path(self.share).mkdir(parents=True, exist_ok=True)
+        self.env_file.chmod(0o600)
+
+    def doctor_version(self, **reply):
+        return docker("version", "--format", "{{.Server.Os}}/{{.Server.Arch}}",
+                      out="linux/amd64\n", **reply)
+
+    def doctor_lookup(self, name="devbox", out=""):
+        return docker("container", "ls", "-a", "--filter", f"name=^/{name}$",
+                      "--format", "{{.Image}}", out=out)
+
+    def doctor_image(self, image, out="linux/amd64\n", **reply):
+        return docker("image", "inspect", "--format", "{{.Os}}/{{.Architecture}}",
+                      image, out=out, **reply)
+
+    def doctor_checks(self, report):
+        # The host Docker socket is environment-dependent; only its presence is checked.
+        return [(check["id"], check["profile"],
+                 "host" if check["id"] == "docker-socket" else check["status"])
+                for check in report["checks"]]
+
+    def test_doctor_json_single_profile(self):
+        self.prepare_doctor_paths()
+        report = json.loads(self.check_cli(["doctor", "--json"], [
+            self.doctor_version(), self.doctor_lookup(), self.doctor_image(IDE),
+        ], out=None))
+        self.assertEqual(report["version"], 1)
+        self.assertEqual(self.doctor_checks(report), [
+            ("docker", None, "ok"), ("config", None, "ok"), ("ssh-agent", None, "info"),
+            ("workspace", "ide", "ok"), ("share", "ide", "ok"), ("env-file", "ide", "ok"),
+            ("docker-socket", "ide", "host"), ("image-architecture", "ide", "ok"),
+        ])
+        self.assertEqual(report["exposures"], [{
+            "profile": "ide", "docker_socket": True, "host_share": True,
+            "ssh_agent": False, "ai_credentials": True,
+        }])
+        self.assertNotIn("never-print-this", json.dumps(report))
+
+    def test_doctor_all_json_and_notes_exposures(self):
+        self.prepare_doctor_paths()
+        report = json.loads(self.check_cli(["doctor", "--all", "--json"], [
+            self.doctor_version(),
+            self.doctor_lookup(), self.doctor_image(IDE),
+            self.doctor_lookup("devbox-rust"), self.doctor_image(f"{REPO}:rust"),
+            self.doctor_lookup("devbox-note"), self.doctor_image(f"{REPO}:notes"),
+        ], out=None))
+        self.assertEqual(self.doctor_checks(report), [
+            ("docker", None, "ok"), ("config", None, "ok"), ("ssh-agent", None, "info"),
+            ("workspace", "ide", "ok"), ("share", "ide", "ok"), ("env-file", "ide", "ok"),
+            ("docker-socket", "ide", "host"), ("image-architecture", "ide", "ok"),
+            ("workspace", "rust", "ok"), ("share", "rust", "ok"), ("env-file", "rust", "ok"),
+            ("docker-socket", "rust", "host"), ("image-architecture", "rust", "ok"),
+            ("notes-workspace", "note", "info"), ("image-architecture", "note", "ok"),
+        ])
+        self.assertEqual([e["profile"] for e in report["exposures"]], ["ide", "rust", "note"])
+        self.assertEqual(report["exposures"][2], {
+            "profile": "note", "docker_socket": False, "host_share": False,
+            "ssh_agent": False, "ai_credentials": False,
+        })
+        self.assertTrue(report["exposures"][1]["docker_socket"])
+        self.assertTrue(report["exposures"][1]["ai_credentials"])
+
+    def test_doctor_docker_unavailable(self):
+        report = json.loads(self.check_cli(["doctor", "--json"], [
+            self.doctor_version(code=1, err="Cannot connect to the Docker daemon\n"),
+        ], code=1, out=None, err=""))
+        checks = { (check["id"], check["profile"]): check for check in report["checks"] }
+        self.assertEqual(checks[("docker", None)]["status"], "error")
+        self.assertIn("unavailable", checks[("docker", None)]["message"])
+        self.assertIn("Cannot connect", checks[("docker", None)]["message"])
+        self.assertEqual(checks[("image-architecture", "ide")]["status"], "info")
+        self.assertEqual(report["exposures"][0]["profile"], "ide")
+
+    def test_doctor_image_and_environment_findings(self):
+        self.prepare_doctor_paths()
+        report = json.loads(self.check_cli(["rust", "doctor", "--json"], [
+            self.doctor_version(),
+            self.doctor_lookup("devbox-rust"),
+            self.doctor_image(f"{REPO}:rust", out="linux/arm64\n"),
+        ], code=1, out=None, err=""))
+        checks = { (check["id"], check["profile"]): check for check in report["checks"] }
+        self.assertEqual(checks[("image-architecture", "rust")]["status"], "error")
+        self.assertIn("targets linux/arm64", checks[("image-architecture", "rust")]["message"])
+
+        report = json.loads(self.check_cli(["doctor", "--json"], [
+            self.doctor_version(), self.doctor_lookup(),
+            self.doctor_image(IDE, out="", code=1, err="Error response from daemon: No such image\n"),
+        ], out=None))
+        checks = { (check["id"], check["profile"]): check for check in report["checks"] }
+        self.assertEqual(checks[("image-architecture", "ide")]["status"], "info")
+        self.assertIn("not available locally", checks[("image-architecture", "ide")]["message"])
+
+        self.env_file.write_text("TOKEN=never-print-this\n")
+        self.env_file.chmod(0o644)
+        report = json.loads(self.check_cli(["doctor", "--json"], [
+            self.doctor_version(), self.doctor_lookup(), self.doctor_image(IDE),
+        ], out=None))
+        checks = { (check["id"], check["profile"]): check for check in report["checks"] }
+        self.assertEqual(checks[("env-file", "ide")]["status"], "warning")
+        self.assertIn("too open", checks[("env-file", "ide")]["message"])
+        self.assertTrue(report["exposures"][0]["ai_credentials"])
+        self.assertNotIn("never-print-this", json.dumps(report))
+
+        self.env_file.unlink()
+        report = json.loads(self.check_cli(["doctor", "--json"], [
+            self.doctor_version(), self.doctor_lookup(), self.doctor_image(IDE),
+        ], out=None))
+        checks = { (check["id"], check["profile"]): check for check in report["checks"] }
+        self.assertEqual(checks[("env-file", "ide")]["status"], "warning")
+        self.assertIn("not found", checks[("env-file", "ide")]["message"])
+        self.assertFalse(report["exposures"][0]["ai_credentials"])
+
+    def test_doctor_human_sections(self):
+        self.prepare_doctor_paths()
+        out = self.check_cli(["doctor"], [
+            self.doctor_version(), self.doctor_lookup(), self.doctor_image(IDE),
+        ], out=None)
+        self.assertIn("Global:\n", out)
+        self.assertIn("IDE (devbox):\n", out)
+        self.assertIn("[ok] workspace:", out)
+        self.assertIn("Exposures:\n", out)
+        self.assertIn("ide: docker socket, host share, AI credentials", out)
+
+    def test_doctor_arguments(self):
+        for args, usage in (
+            (["doctor", "--format", "json"], "doctor [--all] [--json]"),
+            (["doctor", "--json", "extra"], "doctor [--all] [--json]"),
+            (["doctor", "--all", "--all"], "doctor [--all] [--json]"),
+            (["rust", "doctor", "--json", "--json"], "rust doctor [--json]"),
+            (["note", "doctor", "extra"], "note doctor [--json]"),
+        ):
+            with self.subTest(args=args):
+                self.check_cli(args, code=1,
+                               err=f"Error: usage: {self.binary} {usage}\n")
+        for args in (["rust", "doctor", "--all"], ["note", "doctor", "--all"]):
+            with self.subTest(args=args):
+                self.check_cli(args, code=1,
+                               err="Error: --all requires busygo doctor\n")
+
     def test_existing_container_commands_and_exit_status(self):
         self.env_file.unlink()  # Resuming does not revalidate the creation settings.
         for command in ("start", "stop", "restart"):
@@ -378,6 +519,9 @@ class Contract(unittest.TestCase):
             self.check_cli(["status", "--json"], [self.status_format(out="")],
                            out='{"version":1,"profiles":[{"profile":"ide","container":"devbox",'
                                '"state":"absent","image":null,"status":null}]}\n')
+            self.check_cli(["doctor", "--json"], [
+                self.doctor_version(), self.doctor_lookup(), self.doctor_image(IDE),
+            ], out=None)
         self.check_cli(["start"], [lookup(), docker("start", OLD)])
 
     def test_separate_installations_share_lock_while_waiting_for_confirmation(self):
