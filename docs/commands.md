@@ -11,6 +11,7 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 | `busygo shell git status` | Run a command inside the container |
 | `busygo status` | Show the image and status |
 | `busygo status --json` | Print the same state as a machine-readable object |
+| `busygo status --all` | Show IDE, Rust and Notes in that order (`--all --json` for one object) |
 | `busygo logs -f --tail 100` | Follow the last 100 log lines and new output |
 | `busygo stop` | Stop the container |
 | `busygo restart` | Restart with the same settings |
@@ -38,6 +39,10 @@ and exit status `0`; Docker failures still print to stderr and exit non-zero wit
 ```json
 {"version":1,"profiles":[{"profile":"ide","container":"devbox","state":"running","image":"ghcr.io/busymoood/docker-ide:latest","status":"Up 5 minutes"}]}
 ```
+
+Without a profile prefix, `--all` adds the Rust and Notes profiles after the
+default IDE entry, in the fixed order `ide`, `rust`, `note`; `--all` is
+rejected with `busygo rust status` or `busygo note status`.
 
 `profile` is `ide`, `rust` or `note`. For a present container, `state` is
 Docker's raw state (`running`, `exited`, `created`, …), and `image` and
