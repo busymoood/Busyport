@@ -1,11 +1,7 @@
 # Pin the multi-platform index so amd64 and arm64 use the same release.
-FROM ghcr.io/busymoood/docker-ide:rust-v2.0.0@sha256:b39bfafc041e21fa57490d420e9cc5178292c4bbee0d1de283ad1ff7e1cb6f02
+FROM ghcr.io/busymoood/docker-ide:rust-v2.2.0@sha256:035ad5a2c7fa431643a03cad85021a8697db52addf897508b369c2463cb4c7a2
 
 USER root
-# The pinned base predates Codex.
-RUN --mount=type=bind,source=docker/tools/install-codex.sh,target=/tmp/install-codex.sh \
-    sh /tmp/install-codex.sh
-
 RUN apt-get update \
     && apt-get install -y --no-install-recommends shellcheck shfmt pkg-config libssl-dev \
     && rm -rf /var/lib/apt/lists/*

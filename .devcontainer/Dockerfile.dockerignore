@@ -1,4 +1,0 @@
-**
-!.devcontainer/install-tools.sh
-!docker/entrypoints/onstart.sh
-!docker/tools/install-codex.sh
