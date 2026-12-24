@@ -2,7 +2,8 @@
 README.md
 assets/
 .opencode/
-.devcontainer/
+.devcontainer/*
+!.devcontainer/install-tools.sh
 LICENSE
 .github/
 bin/
