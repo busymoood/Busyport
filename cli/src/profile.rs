@@ -33,6 +33,15 @@ impl Profile {
         }
     }
 
+    /// Returns the short profile identifier used by JSON and section headings.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Ide => "ide",
+            Self::Rust => "rust",
+            Self::Note => "note",
+        }
+    }
+
     /// Returns the default image reference for this profile.
     ///
     /// The IDE uses the moving `:latest` tag, Rust uses `:rust`, and Notes uses

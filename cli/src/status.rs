@@ -36,15 +36,40 @@ enum State {
 
 /// Prints the status of `profile` as a table or, with `json`, as JSON.
 ///
+/// With `all`, the IDE, Rust and Notes profiles are reported in that order as
+/// either one JSON object or three labelled table sections.
+///
 /// # Errors
 ///
 /// Returns an error if Docker cannot be queried, exits unsuccessfully, or
-/// returns malformed status output in JSON mode.
-pub(crate) fn run(profile: Profile, json: bool) -> Result<()> {
+/// returns malformed status output in JSON mode. JSON output is only printed
+/// after every requested profile has been collected.
+pub(crate) fn run(profile: Profile, json: bool, all: bool) -> Result<()> {
     if json {
-        show_json(profile)
+        show_json(profile, all)
+    } else if all {
+        for (index, profile) in [Profile::Ide, Profile::Rust, Profile::Note]
+            .into_iter()
+            .enumerate()
+        {
+            if index > 0 {
+                println!();
+            }
+            println!("{}:", heading(profile));
+            show_table(profile)?;
+        }
+        Ok(())
     } else {
         show_table(profile)
+    }
+}
+
+/// Returns the labelled section heading used by `status --all`.
+fn heading(profile: Profile) -> &'static str {
+    match profile {
+        Profile::Ide => "IDE",
+        Profile::Rust => "Rust",
+        Profile::Note => "Notes",
     }
 }
 
@@ -68,8 +93,23 @@ fn show_table(profile: Profile) -> Result<()> {
     ]))
 }
 
-/// Queries the profile's container and prints the JSON status object.
-fn show_json(profile: Profile) -> Result<()> {
+/// Queries the requested profiles and prints one JSON status object.
+fn show_json(profile: Profile, all: bool) -> Result<()> {
+    let profiles: Vec<Profile> = if all {
+        vec![Profile::Ide, Profile::Rust, Profile::Note]
+    } else {
+        vec![profile]
+    };
+    let mut statuses = Vec::with_capacity(profiles.len());
+    for profile in profiles {
+        statuses.push((profile, query_state(profile)?));
+    }
+    println!("{}", render_json(&statuses));
+    Ok(())
+}
+
+/// Queries one profile's container state with a single Docker call.
+fn query_state(profile: Profile) -> Result<State> {
     let name = profile.name();
     let filter = format!("name=^/{name}$");
     let output = query(&[
@@ -81,53 +121,50 @@ fn show_json(profile: Profile) -> Result<()> {
         "--format",
         JSON_FORMAT,
     ])?;
-    let state = if output.is_empty() {
-        State::Absent
-    } else {
-        let mut fields = output.splitn(3, '\t');
-        let (Some(state), Some(image), Some(status)) =
-            (fields.next(), fields.next(), fields.next())
-        else {
-            bail!("unexpected Docker status output for {name}.");
-        };
-        State::Present {
-            state: state.to_owned(),
-            image: image.to_owned(),
-            status: status.to_owned(),
-        }
+    if output.is_empty() {
+        return Ok(State::Absent);
+    }
+    let mut fields = output.splitn(3, '\t');
+    let (Some(state), Some(image), Some(status)) = (fields.next(), fields.next(), fields.next())
+    else {
+        bail!("unexpected Docker status output for {name}.");
     };
-    println!("{}", render_json(profile, &state));
-    Ok(())
+    Ok(State::Present {
+        state: state.to_owned(),
+        image: image.to_owned(),
+        status: status.to_owned(),
+    })
 }
 
-/// Renders the versioned JSON object for one profile.
-fn render_json(profile: Profile, state: &State) -> String {
-    let container = profile.name();
-    let profile_id = match profile {
-        Profile::Ide => "ide",
-        Profile::Rust => "rust",
-        Profile::Note => "note",
-    };
-    let mut out = String::from("{\"version\":1,\"profiles\":[{\"profile\":");
-    push_json_string(&mut out, profile_id);
-    out.push_str(",\"container\":");
-    push_json_string(&mut out, container);
-    out.push_str(",\"state\":");
-    match state {
-        State::Absent => out.push_str("\"absent\",\"image\":null,\"status\":null"),
-        State::Present {
-            state,
-            image,
-            status,
-        } => {
-            push_json_string(&mut out, state);
-            out.push_str(",\"image\":");
-            push_json_string(&mut out, image);
-            out.push_str(",\"status\":");
-            push_json_string(&mut out, status);
+/// Renders the versioned JSON object for the collected profiles.
+fn render_json(statuses: &[(Profile, State)]) -> String {
+    let mut out = String::from("{\"version\":1,\"profiles\":[");
+    for (index, (profile, state)) in statuses.iter().enumerate() {
+        if index > 0 {
+            out.push(',');
         }
+        out.push_str("{\"profile\":");
+        push_json_string(&mut out, profile.label());
+        out.push_str(",\"container\":");
+        push_json_string(&mut out, profile.name());
+        out.push_str(",\"state\":");
+        match state {
+            State::Absent => out.push_str("\"absent\",\"image\":null,\"status\":null"),
+            State::Present {
+                state,
+                image,
+                status,
+            } => {
+                push_json_string(&mut out, state);
+                out.push_str(",\"image\":");
+                push_json_string(&mut out, image);
+                out.push_str(",\"status\":");
+                push_json_string(&mut out, status);
+            }
+        }
+        out.push('}');
     }
-    out.push_str("}]}");
+    out.push_str("]}");
     out
 }
 
@@ -169,7 +206,7 @@ mod tests {
     #[test]
     fn renders_absent_profile() {
         assert_eq!(
-            render_json(Profile::Note, &State::Absent),
+            render_json(&[(Profile::Note, State::Absent)]),
             r#"{"version":1,"profiles":[{"profile":"note","container":"devbox-note","state":"absent","image":null,"status":null}]}"#
         );
     }
@@ -183,8 +220,26 @@ mod tests {
             status: "Up 5 minutes".into(),
         };
         assert_eq!(
-            render_json(Profile::Rust, &state),
+            render_json(&[(Profile::Rust, state)]),
             r#"{"version":1,"profiles":[{"profile":"rust","container":"devbox-rust","state":"running","image":"ghcr.io/busymoood/docker-ide:latest","status":"Up 5 minutes"}]}"#
+        );
+    }
+
+    /// Checks that `--all` renders every profile in fixed order.
+    #[test]
+    fn renders_all_profiles_in_order() {
+        let running = State::Present {
+            state: "running".into(),
+            image: "ghcr.io/busymoood/docker-ide:latest".into(),
+            status: "Up 5 minutes".into(),
+        };
+        assert_eq!(
+            render_json(&[
+                (Profile::Ide, running),
+                (Profile::Rust, State::Absent),
+                (Profile::Note, State::Absent),
+            ]),
+            r#"{"version":1,"profiles":[{"profile":"ide","container":"devbox","state":"running","image":"ghcr.io/busymoood/docker-ide:latest","status":"Up 5 minutes"},{"profile":"rust","container":"devbox-rust","state":"absent","image":null,"status":null},{"profile":"note","container":"devbox-note","state":"absent","image":null,"status":null}]}"#
         );
     }
 }

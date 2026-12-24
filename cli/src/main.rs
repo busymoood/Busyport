@@ -110,8 +110,8 @@ fn run() -> Result<()> {
         _ => {}
     }
     let mut settings = Settings::load(&config, profile)?;
-    if let Action::Status { json } = &action {
-        return status::run(profile, *json);
+    if let Action::Status { json, all } = &action {
+        return status::run(profile, *json, *all);
     }
     let name = profile.name();
     let filter = format!("name=^/{name}$");

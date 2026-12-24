@@ -272,21 +272,74 @@ class Contract(unittest.TestCase):
                 f'"state":"created","image":"{REPO}:rust","status":"Created"}}]}}\n')
 
     def test_status_json_errors_and_arguments(self):
-        for args, prefix in (
-            (["status", "--format", "json"], "status"),
-            (["status", "--json", "extra"], "status"),
-            (["rust", "status", "--json", "--json"], "rust status"),
-            (["note", "status", "extra"], "note status"),
+        for args, usage in (
+            (["status", "--format", "json"], "status [--all] [--json]"),
+            (["status", "--json", "extra"], "status [--all] [--json]"),
+            (["status", "--all", "--all"], "status [--all] [--json]"),
+            (["rust", "status", "--json", "--json"], "rust status [--json]"),
+            (["note", "status", "extra"], "note status [--json]"),
         ):
             with self.subTest(args=args):
                 self.check_cli(args, code=1,
-                               err=f"Error: usage: {self.binary} {prefix} [--json]\n")
+                               err=f"Error: usage: {self.binary} {usage}\n")
+        for args in (["rust", "status", "--all"], ["note", "status", "--all"]):
+            with self.subTest(args=args):
+                self.check_cli(args, code=1,
+                               err="Error: --all requires busygo status\n")
         self.check_cli(["status", "--json"], [
             self.status_format(code=7, err="boom\n"),
         ], code=7, out="", err="boom\n")
         self.check_cli(["status", "--json"], [
             self.status_format(out="running\tonly-two-fields\n"),
         ], code=1, out="", err="Error: unexpected Docker status output for devbox.\n")
+
+    def test_status_all_json(self):
+        self.check_cli(["status", "--all", "--json"], [
+            self.status_format(out=""),
+            self.status_format("devbox-rust", out=""),
+            self.status_format("devbox-note", out=""),
+        ], out='{"version":1,"profiles":['
+               '{"profile":"ide","container":"devbox","state":"absent","image":null,"status":null},'
+               '{"profile":"rust","container":"devbox-rust","state":"absent","image":null,"status":null},'
+               '{"profile":"note","container":"devbox-note","state":"absent","image":null,"status":null}'
+               ']}\n')
+        self.check_cli(["status", "--all", "--json"], [
+            self.status_format(out=f"running\t{IDE}\tUp 5 minutes\n"),
+            self.status_format("devbox-rust", out=""),
+            self.status_format("devbox-note",
+                               out=f"exited\t{REPO}:notes\tExited (0) 2 hours ago\n"),
+        ], out='{"version":1,"profiles":['
+               '{"profile":"ide","container":"devbox","state":"running",'
+               f'"image":"{IDE}","status":"Up 5 minutes"}},'
+               '{"profile":"rust","container":"devbox-rust","state":"absent","image":null,"status":null},'
+               '{"profile":"note","container":"devbox-note","state":"exited",'
+               f'"image":"{REPO}:notes","status":"Exited (0) 2 hours ago"}}'
+               ']}\n')
+
+    def test_status_all_json_failure_prints_nothing(self):
+        self.check_cli(["status", "--all", "--json"], [
+            self.status_format(out=f"running\t{IDE}\tUp 5 minutes\n"),
+            self.status_format("devbox-rust", code=7, err="boom\n"),
+        ], code=7, out="", err="boom\n")
+
+    def test_status_all_human_sections(self):
+        self.check_cli(["status", "--all"], [
+            lookup(result=""),
+            lookup("devbox-rust", result=""),
+            lookup("devbox-note", result=""),
+        ], out="IDE:\nNo devbox container found.\n\n"
+               "Rust:\nNo devbox-rust container found.\n\n"
+               "Notes:\nNo devbox-note container found.\n")
+        table = "NAMES   IMAGE   STATUS\ndevbox   latest   Up\n"
+        self.check_cli(["status", "--all"], [
+            lookup(),
+            docker("container", "ls", "-a", "--filter", "name=^/devbox$",
+                   "--format", r"table {{.Names}}\t{{.Image}}\t{{.Status}}", out=table),
+            lookup("devbox-rust", result=""),
+            lookup("devbox-note", result=""),
+        ], out=f"IDE:\n{table}\n"
+               "Rust:\nNo devbox-rust container found.\n\n"
+               "Notes:\nNo devbox-note container found.\n")
 
     def test_existing_container_commands_and_exit_status(self):
         self.env_file.unlink()  # Resuming does not revalidate the creation settings.

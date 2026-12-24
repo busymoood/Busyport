@@ -39,12 +39,14 @@ pub(crate) enum Action {
     Edit,
     /// Manage the shared host Git identity.
     Git(GitAction),
-    /// Show the profile's Docker container table or absence.
+    /// Show one profile's Docker container table or all three profiles.
     ///
     /// With `json`, print a compact machine-readable status object on stdout.
     Status {
         /// Whether to print the JSON representation instead of the table.
         json: bool,
+        /// Whether to include IDE, Rust and Notes (default invocation only).
+        all: bool,
     },
     /// Start an existing container or create it from the profile image.
     Start,
@@ -224,21 +226,25 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
             Action::Switch(tag.into_owned())
         }
         "status" => {
-            let mut json = false;
+            let (mut json, mut all) = (false, false);
             for option in args {
                 match option.to_string_lossy().as_ref() {
                     "--json" if !json => json = true,
+                    "--all" if profile != Profile::Ide => {
+                        bail!("--all requires busygo status");
+                    }
+                    "--all" if !all => all = true,
                     _ => {
-                        let prefix = match profile {
-                            Profile::Ide => "",
-                            Profile::Rust => "rust ",
-                            Profile::Note => "note ",
+                        let (prefix, options) = match profile {
+                            Profile::Ide => ("", "status [--all] [--json]"),
+                            Profile::Rust => ("rust ", "status [--json]"),
+                            Profile::Note => ("note ", "status [--json]"),
                         };
-                        bail!("usage: {program} {prefix}status [--json]");
+                        bail!("usage: {program} {prefix}{options}");
                     }
                 }
             }
-            Action::Status { json }
+            Action::Status { json, all }
         }
         "uninstall" => {
             let (mut all, mut purge) = (false, false);
@@ -286,12 +292,32 @@ mod tests {
         }
     }
 
-    /// Checks `status` accepts only the optional `--json` flag on every profile.
+    /// Checks `status` parses `--json` and default-profile-only `--all`.
     #[test]
-    fn status_parses_json_flag() {
+    fn status_parses_output_flags() {
         assert_eq!(
             parse("busygo", vec!["status".into()]).unwrap(),
-            (Profile::Ide, Action::Status { json: false })
+            (
+                Profile::Ide,
+                Action::Status {
+                    json: false,
+                    all: false
+                }
+            )
+        );
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["status".into(), "--all".into(), "--json".into()]
+            )
+            .unwrap(),
+            (
+                Profile::Ide,
+                Action::Status {
+                    json: true,
+                    all: true
+                }
+            )
         );
         assert_eq!(
             parse(
@@ -299,7 +325,13 @@ mod tests {
                 vec!["rust".into(), "status".into(), "--json".into()]
             )
             .unwrap(),
-            (Profile::Rust, Action::Status { json: true })
+            (
+                Profile::Rust,
+                Action::Status {
+                    json: true,
+                    all: false
+                }
+            )
         );
         assert_eq!(
             parse(
@@ -307,14 +339,30 @@ mod tests {
                 vec!["note".into(), "status".into(), "--json".into()]
             )
             .unwrap(),
-            (Profile::Note, Action::Status { json: true })
+            (
+                Profile::Note,
+                Action::Status {
+                    json: true,
+                    all: false
+                }
+            )
         );
         for args in [
             vec!["status".into(), "--json".into(), "--json".into()],
+            vec!["status".into(), "--all".into(), "--all".into()],
             vec!["status".into(), "extra".into()],
         ] {
             assert!(parse("busygo", args).is_err());
         }
+        assert_eq!(
+            parse(
+                "busygo",
+                vec!["rust".into(), "status".into(), "--all".into()]
+            )
+            .unwrap_err()
+            .to_string(),
+            "--all requires busygo status"
+        );
         assert!(
             parse(
                 "busygo",
