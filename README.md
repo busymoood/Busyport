@@ -29,6 +29,54 @@ Use the [preview artifacts](docs/installation.md#preview-builds).
 
 Already using BusyGo? [Keep your existing setup](docs/installation.md#coming-from-v1).
 
+## Set up with an AI agent
+
+Pick a prompt and paste it into an agent that can read URLs and run commands
+on the target machine. You can also download the linked skill and attach it.
+
+**[Raspberry Pi](.opencode/skills/busyport-raspberry-pi/SKILL.md)** — run on the Pi, locally or over SSH:
+
+```text
+Read https://raw.githubusercontent.com/busymoood/Busyport/main/.opencode/skills/busyport-raspberry-pi/SKILL.md
+and follow it to install BusyGo and verify the Docker workspace on this Pi.
+Ask before using sudo or replacing any existing container.
+```
+
+**[Dev Container](.opencode/skills/busyport-devcontainer/SKILL.md)** — run in a trusted project (the image mounts the host Docker socket):
+
+```text
+Read https://raw.githubusercontent.com/busymoood/Busyport/main/.opencode/skills/busyport-devcontainer/SKILL.md
+and set up Busyport for this project. Preserve its build tools and existing
+configuration. Ask before replacing a container. Verify the setup.
+```
+
+<details>
+<summary>Install both skills for reuse in OpenCode</summary>
+
+Run once in a terminal. Existing skill files are left untouched.
+
+```sh
+(
+  set -eu
+  base=https://raw.githubusercontent.com/busymoood/Busyport/main/.opencode/skills
+  for skill in busyport-raspberry-pi busyport-devcontainer; do
+    dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills/$skill"
+    mkdir -p "$dir"
+    if [ -e "$dir/SKILL.md" ]; then continue; fi
+    tmp=$(mktemp "$dir/.download.XXXXXX")
+    trap 'rm -f "$tmp"' EXIT
+    curl -fsSL "$base/$skill/SKILL.md" -o "$tmp"
+    mv "$tmp" "$dir/SKILL.md"
+  done
+)
+```
+
+Mention `@busyport-raspberry-pi` or `@busyport-devcontainer` in your prompt.
+For project-only use, copy the selected skill folder into `.opencode/skills/`
+in your project instead.
+
+</details>
+
 ## Start working
 
 ```sh
