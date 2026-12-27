@@ -18,6 +18,32 @@ devcontainer exec --workspace-folder . zsh
 The image metadata selects user `dev`, sets up the SSH relay and mounts the
 [Docker socket](security.md). It also shares editor state across projects.
 
+## Reconnect with BusyGo
+
+On the host, use Docker and BusyGo to open a new shell in a trusted, running
+workspace. No BusyGo setup, editor or Dev Container CLI is required to reconnect.
+
+```sh
+busygo list
+busygo attach busyport                 # project name, from anywhere
+busygo attach .                        # project root or a subdirectory
+busygo attach devbox-rust              # running Busyport profile
+busygo attach backend -u node -s bash -w /app
+```
+
+BusyGo checks the exact container name, then a Docker ID prefix (at least
+four characters), then the project name. For paths it selects the deepest
+matching host workspace. If names collide, use a container name or the ID
+from `busygo list --all --json`. Stopped containers are never started.
+
+`attach` uses Docker's configured user (which may be root) and tries Zsh,
+Bash, then sh. It uses the project mount, a matching `/workspaces/<name>`
+mount or Docker's working directory. Busyport profiles use their usual paths.
+Override defaults with `--user`, `--shell` and `--workdir` (absolute path).
+BusyGo does not evaluate `devcontainer.json`, apply editor-specific `remoteUser`
+or `remoteEnv`, or run lifecycle hooks. For those settings, use the Dev
+Container CLI. Exiting the shell leaves the container running.
+
 ## Shared Git identity
 
 To share the [BusyGo identity and SSH signing settings](git.md),

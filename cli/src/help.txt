@@ -8,6 +8,8 @@ Usage: busygo [rust | note] [command]
   note                  Start Notes and open Zsh in /notes
   list | ls             List running Busyport and Dev Container workspaces
     [-a | --all] [--type busyport|devcontainer] [--json | --names | -q]
+  attach TARGET         Open a shell by project, container name, ID, path or .
+    [-u | --user USER] [-s | --shell SHELL] [-w | --workdir /PATH]
   config                Show effective paths without reading secrets
   config init           Set up your projects directory
   config edit           Open the settings file in your editor

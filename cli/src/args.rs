@@ -41,6 +41,7 @@ pub(crate) enum Action {
     /// Print the CLI version (`--version` or `-V`).
     Version,
     List(crate::workspace::List),
+    Attach(crate::workspace::Attach),
     /// Print a shell completion script (`completion zsh|bash`).
     Completion(Shell),
     /// Show effective configuration paths (`config`).
@@ -118,6 +119,7 @@ impl Action {
             self,
             Self::Help
                 | Self::List(_)
+                | Self::Attach(_)
                 | Self::Version
                 | Self::Completion(_)
                 | Self::Config
@@ -228,6 +230,9 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
         }
         "list" | "ls" if profile == Profile::Ide => {
             Action::List(crate::workspace::List::parse(args)?)
+        }
+        "attach" if profile == Profile::Ide => {
+            Action::Attach(crate::workspace::Attach::parse(args)?)
         }
         "shell" => Action::Shell(args.collect()),
         "logs" => Action::Logs(args.collect()),

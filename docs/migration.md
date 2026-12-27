@@ -75,7 +75,7 @@ docker buildx bake -f docker/docker-bake.hcl --load rust
 | Command parsing, help and version | `args.rs`, `help.txt`, `main.rs` | Unit tests and contract cases |
 | Shared lock and config | `config.rs`, `main.rs::lock` | First-run setup, environment precedence, lock contention |
 | Profiles, mounts and paths | `profile.rs` | Docker argument vectors, literal paths, SSH, Notes prompt |
-| Workspace discovery | `workspace/` | Docker metadata, filters and JSON without profile setup |
+| Workspace discovery and attach | `workspace/` | Docker metadata, filters, JSON, target resolution and shell selection without profile setup |
 | Docker sessions | `docker.rs`, `main.rs` | TTY, status, logs, shell exit codes, failed creation |
 | Replacement and rollback | `replace.rs` | Image IDs, tag drift, failed rename/start restoration |
 | Uninstall planning | `uninstall.rs` | Confirmation, volume filtering, shared tags, partial errors |

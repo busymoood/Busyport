@@ -182,6 +182,15 @@ pub(crate) fn create_and_start(cmd: &mut Command, console: &mut Console) -> Resu
     Ok(())
 }
 
+/// Prepare an interactive exec, retaining plain streams for pipelines.
+pub(crate) fn interactive_exec() -> Command {
+    let mut cmd = docker(&["exec", "-i"]);
+    if io::stdin().is_terminal() && io::stdout().is_terminal() {
+        cmd.arg("-t");
+    }
+    cmd
+}
+
 /// Replaces the current process with an interactive Docker exec session.
 ///
 /// `args` is the optional user command. If empty, `zsh` runs in the profile's
@@ -195,10 +204,7 @@ pub(crate) fn create_and_start(cmd: &mut Command, console: &mut Console) -> Resu
 ///
 /// Returns an error only if replacing the process with `docker exec` fails.
 pub(crate) fn shell(profile: Profile, args: Vec<OsString>) -> Result<()> {
-    let mut cmd = docker(&["exec", "-i"]);
-    if io::stdin().is_terminal() && io::stdout().is_terminal() {
-        cmd.arg("-t");
-    }
+    let mut cmd = interactive_exec();
     cmd.args(["-w", profile.workdir(), profile.name()]);
     if args.is_empty() {
         cmd.arg("zsh");

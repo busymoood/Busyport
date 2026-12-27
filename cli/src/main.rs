@@ -105,6 +105,9 @@ fn run(console: &mut Console) -> Result<()> {
     if let Action::List(options) = action {
         return workspace::list(options, console);
     }
+    if let Action::Attach(options) = action {
+        return workspace::attach(options);
+    }
     let home = env::var_os("HOME").context("HOME is unset")?;
     let home = Path::new(&home);
     ensure!(home.is_absolute(), "HOME must be an absolute path.");
