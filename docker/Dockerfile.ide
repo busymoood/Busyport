@@ -1,3 +1,14 @@
+FROM rust:1.89-bookworm AS ai-builder
+WORKDIR /build
+COPY ai/actions/Cargo.toml ai/actions/Cargo.lock ./
+COPY ai/actions/src/ src/
+COPY ai/actions/tests/ tests/
+RUN cargo test --locked --release --test actions --no-run \
+    && mkdir /checks \
+    && find target/release -name 'actions-*' -type f -executable -exec cp {} /checks/actions \; \
+    && test -x /checks/actions \
+    && cp target/release/fake-aichat /checks/
+
 FROM common AS ide
 ENV DOCKER_HOST=unix:///var/run/docker.sock
 RUN --mount=type=bind,source=docker/tools/apt-install.sh,target=/tmp/apt-install.sh \
@@ -193,16 +204,18 @@ RUN install -d -o dev -g dev /home/dev/.config/aichat/roles \
     && ln -s /opt/devbox-config/aichat/roles/gitcommit.md /home/dev/.config/aichat/roles/gitcommit.md \
     && ln -s /opt/devbox-config/aichat/roles/changelog.md /home/dev/.config/aichat/roles/changelog.md
 
-COPY ai/actions/actions.json ai/actions/busyport-ai /opt/devbox-config/ai-actions/
-RUN chmod 0755 /opt/devbox-config/ai-actions/busyport-ai \
-    && ln -s /opt/devbox-config/ai-actions/busyport-ai /usr/local/bin/busyport-ai
+COPY ai/actions/actions.json /opt/devbox-config/ai-actions/
+COPY --from=ai-builder /build/target/release/busyport-ai /opt/devbox-config/ai-actions/
+RUN ln -s /opt/devbox-config/ai-actions/busyport-ai /usr/local/bin/busyport-ai
 
 USER dev
 RUN --network=none codex --version
 RUN --network=none printf '# Busyport\n' | leaf --inline plain | grep -q Busyport
-RUN --network=none --mount=type=bind,source=ai/actions/tests,target=/opt/devbox-config/ai-actions/tests \
+RUN --network=none --mount=type=bind,from=ai-builder,source=/checks,target=/checks \
+    --mount=type=bind,source=ai/actions/tests/neovim.lua,target=/opt/devbox-config/ai-actions/tests/neovim.lua \
     busyport-ai doctor \
-    && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s /opt/devbox-config/ai-actions/tests -v
+    && AI_TEST_ROOT=/opt/devbox-config/ai-actions AI_TEST_BINARY=/usr/local/bin/busyport-ai \
+       AI_TEST_FAKE=/checks/fake-aichat /checks/actions --include-ignored
 
 # --- OpenCode V2 (official installer from opencode.ai) ----------------------
 RUN set -eux; \

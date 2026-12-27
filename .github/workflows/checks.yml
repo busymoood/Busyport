@@ -20,6 +20,8 @@ jobs:
           tool: cargo-audit
       - run: cargo audit
         working-directory: cli
+      - run: cargo audit
+        working-directory: ai/actions
       - name: Lint shell scripts
         run: |
           shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh \
@@ -44,6 +46,12 @@ jobs:
           cargo +stable test --locked --release
           RUSTDOCFLAGS="-D warnings" cargo +stable doc --no-deps --document-private-items --locked
           cargo +stable build --locked --release
+      - name: Check AI Actions
+        working-directory: ai/actions
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+          cargo +stable test --locked --release
       - name: Package the native executable
         id: package
         run: |

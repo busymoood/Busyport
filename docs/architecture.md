@@ -19,6 +19,12 @@ IDE and Rust share [Neovim's debugger UI](debugging.md) and Ubuntu's
 `lldb-dap-18`. The Rust profile uses rustaceanvim to select Cargo targets.
 The common base stays in the build cache. See [local builds](migration.md#docker-builds).
 
+The IDE build compiles [`busyport-ai`](../ai/actions/) in a separate Rust stage.
+The IDE and Rust images install the executable beside `actions.json` in
+`/opt/devbox-config/ai-actions/` and link it to `/usr/local/bin/busyport-ai`.
+Neovim calls this CLI to collect context and run AIChat. The build mounts the
+test executables temporarily to check the installed CLI offline.
+
 `switch` selects an image tag for the IDE or Notes. `update` reads the
 selected tag from the current container. Rust always uses `rust`.
 

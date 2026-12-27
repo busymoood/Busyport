@@ -108,7 +108,7 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
 ## 5. Testing and releases
 
 - Local checks are documented in `CONTRIBUTING.md`: `cargo fmt --check`,
-  Clippy, `cargo test --locked`, Python AI action tests and ShellCheck.
+  Clippy, `cargo test --locked` for both `cli/` and `ai/actions/`, and ShellCheck.
   `cargo test` runs simulated-Docker contract suites; it does not touch real
   Docker resources.
 - `tests/busygo/ide.sh` and the note/rust integration scripts are only for
