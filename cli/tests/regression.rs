@@ -105,6 +105,11 @@ fn cli_contract() {
     check("python3", &["-B", "tests/busygo/test_contract.py"]);
 }
 
+#[test]
+fn workspace_contract() {
+    check("python3", &["-B", "tests/busygo/test_workspaces.py"]);
+}
+
 /// Runs the shell uninstall suite with a fake Docker executable.
 #[test]
 fn uninstall_with_simulated_docker() {

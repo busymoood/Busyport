@@ -45,3 +45,20 @@ to restore the old name and running state. This cannot undo writes to mounts.
 
 See [contributing](../CONTRIBUTING.md) for build commands and
 [migration notes](migration.md) for compatibility details.
+
+## Workspace discovery
+
+Run `busygo list` (alias `ls`) on the host. It uses the active Docker context
+without loading BusyGo settings or acquiring the mutation lock. The default
+shows running workspaces. Use `-a` / `--all` for all states, or filter with
+`--type busyport` or `--type devcontainer`.
+
+BusyGo recognizes the three reserved profile names and containers labeled
+`devcontainer.local_folder` or `devcontainer.config_file`. A Compose service
+needs a Dev Container label too. The project name comes from the local folder
+or the configuration's project directory. Image metadata alone is insufficient.
+
+Use `--names` for project names, `-q` for full container IDs or `--json` for
+an array of `id`, `name`, `container_name`, `kind`, `status`, `image`, `user`
+and `workspace`. The last two can be null. Status uses Docker's state names,
+including `exited`. The output excludes environment variables and host mounts.

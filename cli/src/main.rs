@@ -23,6 +23,7 @@ mod profile;
 mod replace;
 mod status;
 mod uninstall;
+mod workspace;
 
 use std::env;
 use std::fs::{self, File, OpenOptions};
@@ -100,6 +101,9 @@ fn run(console: &mut Console) -> Result<()> {
     if action == Action::Help {
         console.print(include_str!("help.txt"))?;
         return Ok(());
+    }
+    if let Action::List(options) = action {
+        return workspace::list(options, console);
     }
     let home = env::var_os("HOME").context("HOME is unset")?;
     let home = Path::new(&home);
