@@ -40,8 +40,9 @@ Run `make dev` to reconnect.
 Alternatively, use a Linux/macOS environment with Rust 1.89 or newer,
 Python 3 and Docker when testing images.
 
-The CLI lives in `cli/`. Dependencies are locked; update `Cargo.lock` when
-changing `Cargo.toml` and commit both files.
+BusyGo lives in `cli/` and the independent `busyport-ai` executable lives in
+`ai/actions/`. Each has its own `Cargo.lock`; commit dependency updates with
+the corresponding `Cargo.toml`.
 
 ## Checks
 
@@ -52,9 +53,19 @@ cargo fmt --manifest-path cli/Cargo.toml --check
 cargo clippy --locked --manifest-path cli/Cargo.toml --all-targets --all-features -- -D warnings
 cargo test --locked --manifest-path cli/Cargo.toml
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml
-python3 -B -m unittest discover -s ai/actions/tests
+cargo fmt --manifest-path ai/actions/Cargo.toml --check
+cargo clippy --locked --manifest-path ai/actions/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --locked --manifest-path ai/actions/Cargo.toml
 shellcheck install.sh tests/busygo/*.sh .github/scripts/*.sh \
   docker/entrypoints/*.sh docker/tools/* .devcontainer/*.sh
+```
+
+The AI tests use temporary Git repositories and a fake AIChat executable.
+With AIChat and Neovim (including the image's parsers) installed, run the
+complete offline suite as in the IDE build:
+
+```sh
+cargo test --locked --manifest-path ai/actions/Cargo.toml -- --include-ignored
 ```
 
 To read the API documentation for the internal CLI modules in a browser:

@@ -53,6 +53,11 @@ See [installation](installation.md), [commands](commands.md) and
 | `script/test-busygo-*.sh` | `tests/busygo/` |
 | `script/busygo.sh`, `script/install.sh`, `script/README.md` | Rust CLI in `cli/`, release installer `install.sh`, guides in `docs/` |
 
+`busyport-ai` is now compiled from Rust. In IDE and Rust images the command
+and action registry are unchanged. From a checkout, replace direct calls to
+`ai/actions/busyport-ai` with `cargo run --locked --manifest-path ai/actions/Cargo.toml -- list`
+(replace `list` with the desired arguments).
+
 ## Docker builds
 
 Run Docker Buildx Bake from the repository root. Bake replaces the old

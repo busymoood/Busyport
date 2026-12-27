@@ -11,6 +11,7 @@ bin/
 .gitignore
 .ai.env
 cli/
+ai/actions/target/
 tests/busygo/
 site/
 docs/
