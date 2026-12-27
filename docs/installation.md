@@ -9,8 +9,8 @@ macOS Intel and 32-bit ARM are not supported. WSL 2 validation is pending.
 Each [GitHub Release](https://github.com/busymoood/Busyport/releases) includes
 `install.sh`. It detects your platform, downloads the matching archive and
 `SHA256SUMS`, verifies the SHA-256 checksum, and installs `busygo` in
-`~/.local/bin` without `sudo`. It does not touch `~/.config/devbox` or your
-Docker volumes.
+`~/.local/bin` without `sudo`. It also configures zsh and bash completion. It
+does not touch `~/.config/devbox` or your Docker volumes.
 
 ```sh
 curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh
@@ -95,8 +95,10 @@ Add the `export` line to your shell profile if needed. To restore the saved
 executable, run `mv "$HOME/.local/bin/busygo.previous" "$HOME/.local/bin/busygo"`.
 With `install.sh`, rerun the same command to upgrade; to roll back, install an
 earlier release with `BUSYGO_VERSION=v2.0.0` or restore a saved copy first.
-Upgrading the CLI changes only the executable. `busygo update` updates the
-container image.
+Upgrading the CLI changes only the executable. The manual installation does not
+set up shell completion; use `eval "$(busygo completion zsh)"` or
+`eval "$(busygo completion bash)"` in your shell profile. `busygo update` updates
+the container image.
 
 ## Image updates
 

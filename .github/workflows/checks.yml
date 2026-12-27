@@ -78,15 +78,37 @@ jobs:
           else
             (cd "$release" && shasum -a 256 "$ARCHIVE" > SHA256SUMS)
           fi
+          install_home=$(mktemp -d)
           BUSYGO_RELEASE_BASE="file://$release" BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" \
-            sh install.sh
+            HOME="$install_home" sh install.sh
           expected="busygo $(awk -F'"' '/^version =/ { print $2; exit }' cli/Cargo.toml)"
           test "$("$RUNNER_TEMP/installed-bin/busygo" --version)" = "$expected"
+          test -s "$install_home/.local/share/busygo/completions/_busygo"
+          test -s "$install_home/.local/share/busygo/completions/busygo.bash"
+          grep -Fq 'busygo/completions/_busygo' "$install_home/.zshrc"
+          grep -Fq 'busygo/completions/busygo.bash' "$install_home/.bashrc"
+          if command -v bash >/dev/null 2>&1; then
+            bash -n "$install_home/.local/share/busygo/completions/busygo.bash"
+          fi
+          if command -v zsh >/dev/null 2>&1; then
+            zsh -n "$install_home/.local/share/busygo/completions/_busygo"
+          fi
+          BUSYGO_RELEASE_BASE="file://$release" BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" \
+            HOME="$install_home" sh install.sh
+          test "$(grep -Fc 'busygo/completions/_busygo' "$install_home/.zshrc")" -eq 1
+          test "$(grep -Fc 'busygo/completions/busygo.bash' "$install_home/.bashrc")" -eq 1
+          no_completion_home=$(mktemp -d)
+          BUSYGO_NO_COMPLETION=1 BUSYGO_RELEASE_BASE="file://$release" \
+            BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" HOME="$no_completion_home" \
+            sh install.sh
+          test ! -e "$no_completion_home/.local/share/busygo/completions"
+          test ! -e "$no_completion_home/.zshrc"
+          test ! -e "$no_completion_home/.bashrc"
           # A valid archive with an incompatible executable must leave BusyGo intact.
           printf '#!/bin/sh\nexit 1\n' > "$release/busygo"
           (cd "$release" && tar -czf "$ARCHIVE" busygo && shasum -a 256 "$ARCHIVE" > SHA256SUMS)
           if BUSYGO_RELEASE_BASE="file://$release" BUSYGO_INSTALL_DIR="$RUNNER_TEMP/installed-bin" \
-            sh install.sh; then exit 1; fi
+            HOME="$install_home" sh install.sh; then exit 1; fi
           test "$("$RUNNER_TEMP/installed-bin/busygo" --version)" = "$expected"
       - uses: actions/upload-artifact@v7
         with:
