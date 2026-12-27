@@ -71,6 +71,9 @@ map("ba", function()
   require("notes.home")()
 end, "Close all buffers")
 map("z", "<cmd>ZenMode<cr>", "Toggle focus mode")
+require("notes.preview")
+map("mp", "<cmd>MarkdownPreview<cr>", "Toggle Leaf preview")
+map("mf", "<cmd>MarkdownPreview!<cr>", "Toggle full-screen Leaf preview")
 vim.keymap.set({ "n", "x" }, "<leader>y", function()
   local mode = vim.fn.mode()
   local lines = mode == "n" and { vim.api.nvim_get_current_line() }
@@ -94,6 +97,7 @@ require("mini.clue").setup({
   triggers = { { mode = "n", keys = "<Leader>" } },
   clues = {
     { mode = "n", keys = "<Leader>n", desc = "+Notes" },
+    { mode = "n", keys = "<Leader>m", desc = "+Markdown" },
     { mode = "n", keys = "<Leader>o", desc = "+Obsidian" },
     { mode = "n", keys = "<Leader>f", desc = "+Files" },
     { mode = "n", keys = "<Leader>b", desc = "+Buffers" },

@@ -20,6 +20,17 @@ RUN set -eux; \
     plugin ellisonleao/gruvbox.nvim 154eb5ff5b96d0641307113fa385eaf0d36d9796 89c22928139dc162ebc9e9a48bfdaea90e5c3a56ce05a0666a07e3f3d6eb029d; \
     install -d -o dev -g dev /notes /home/dev/.local /home/dev/.config; \
     touch /home/dev/.zshrc; chown dev:dev /home/dev/.zshrc
+
+RUN set -eux; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x86_64; sha=bb66159dad979061ec270dc693ffcf45129fe771430f4d3e4a1803eec9e1f2a9 ;; \
+      arm64) arch=arm64; sha=e248e4c2673dde56c876e619c2b56577246f5f9cf1fe5f2ac6430493839d85dd ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL --retry 5 --retry-all-errors -o /usr/local/bin/leaf \
+      "https://github.com/RivoLink/leaf/releases/download/1.29.4/leaf-linux-${arch}"; \
+    echo "$sha  /usr/local/bin/leaf" | sha256sum -c -; \
+    chmod 0755 /usr/local/bin/leaf
 COPY --chown=dev:dev configs/neovim-notes/ /home/dev/.config/nvim/
 COPY --chmod=0755 docker/entrypoints/notes-entrypoint.sh /usr/local/bin/notes-entrypoint
 USER dev
