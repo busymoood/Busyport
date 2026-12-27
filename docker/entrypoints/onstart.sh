@@ -161,12 +161,13 @@ fi
 # Lazygit's C/R commands use core.editor; its file editing uses os.editPreset.
 # Keep booting if the config is read-only (for example, a single-file mount).
 # ----------------------------------------------------------------------------
+shared_git="${HOME}/.config/busyport/gitconfig"
 if [[ "${GIT_CONFIG_GLOBAL:-}" == "${LOCAL_DIR}/gitconfig" && ! -e "$GIT_CONFIG_GLOBAL" ]]; then
   LEGACY_GIT_CONFIG="${HOME}/.gitconfig"
   if [[ ! -f "$LEGACY_GIT_CONFIG" ]]; then
     LEGACY_GIT_CONFIG="${XDG_CONFIG_HOME:-${HOME}/.config}/git/config"
   fi
-  if [[ -f "$LEGACY_GIT_CONFIG" ]]; then
+  if [[ -f "$LEGACY_GIT_CONFIG" && ! "$LEGACY_GIT_CONFIG" -ef "$shared_git" ]]; then
     (umask 077; cp -n -- "$LEGACY_GIT_CONFIG" "$GIT_CONFIG_GLOBAL") \
       || warn "Could not seed the persistent Git configuration."
   fi
@@ -186,7 +187,6 @@ set_global_git_config user.email "${GIT_USER_EMAIL:-}"
 
 # Git skips absent include files. Keep the include when another Dev Container
 # uses the same state volume without mounting the host Git directory.
-shared_git="${HOME}/.config/busyport/gitconfig"
 if [[ "${GIT_CONFIG_GLOBAL:-}" == "${LOCAL_DIR}/gitconfig" && -d "${shared_git%/*}" ]]; then
   shared_include=\~/.config/busyport/gitconfig
   # Git inserts --add into an existing [include] section, which may precede
@@ -214,6 +214,21 @@ if [[ "$(git config --global --includes --get gpg.format 2>/dev/null || true)" =
       warn "SSH signing key unavailable. Check ssh-add -l before committing."
     fi
   fi
+fi
+
+# Expose the shared Busyport identity at the conventional ~/.gitconfig path for
+# tools that ignore GIT_CONFIG_GLOBAL. Git keeps using the writable global
+# config ($GIT_CONFIG_GLOBAL), which includes the read-only shared file.
+gitconfig_link="${HOME}/.gitconfig"
+if [[ -L "$gitconfig_link" && "$(readlink "$gitconfig_link")" == "$shared_git" ]]; then
+  if [[ ! -e "$shared_git" ]]; then
+    rm -f -- "$gitconfig_link" || warn "Could not remove stale ~/.gitconfig link."
+  fi
+elif [[ ! -e "$gitconfig_link" && ! -L "$gitconfig_link" && -r "$shared_git" ]]; then
+  ln -s -- "$shared_git" "$gitconfig_link" \
+    || warn "Could not link ~/.gitconfig to the shared Git identity."
+elif [[ -e "$gitconfig_link" || -L "$gitconfig_link" ]]; then
+  warn "${gitconfig_link} exists and is not the shared Git link — left as is."
 fi
 
 # ----------------------------------------------------------------------------
