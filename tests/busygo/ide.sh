@@ -32,6 +32,9 @@ previous=$(docker create --name devbox --restart unless-stopped --pull never \
 env -u DEVBOX_WORKSPACE -u DEVBOX_HOST_HOME -u DEVBOX_ENV_FILE "${BUSYGO_BIN:?}" start
 test "$previous" = "$(docker inspect -f '{{.Id}}' devbox)"
 busygo list --type busyport --names | grep -qx devbox
+busygo attach devbox <<'SH'
+test "$PWD" = /workspace && test "$(id -un)" = dev && test -n "$ZSH_VERSION"
+SH
 busygo shell sh -es <<'SH'
   test "$PWD" = /workspace
   test -S /var/run/docker.sock

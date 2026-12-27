@@ -64,7 +64,8 @@ the production image or commit files unless asked.
 - **Preserve an existing base** if the project requires another image, a
   specific toolchain or an existing Compose service. Explain what depends on
   it. A second `FROM` starts another build stage; it cannot merge images.
-  Busyport has no published overlay Feature or `busygo attach` workflow yet.
+  `busygo attach` opens a shell in a running workspace; it does not install
+  Busyport tools or change the project's image.
   Offer a separate Busyport workspace or an approved migration of the dev
   image. Preserve Compose services, networks and startup commands. If the
   original environment must stay intact, stop before changing its base.

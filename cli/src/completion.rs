@@ -11,6 +11,7 @@ use crate::args::Shell;
 const IDE_COMMANDS: &[&str] = &[
     "list",
     "ls",
+    "attach",
     "start",
     "shell",
     "rust",
@@ -368,6 +369,7 @@ mod tests {
     /// Replaces commands that require an argument with a valid example.
     fn sample_command(command: &str) -> Vec<&str> {
         match command {
+            "attach" => vec!["attach", "."],
             "git" => vec!["git", "status"],
             "completion" => vec!["completion", "zsh"],
             "switch" => vec!["switch", "main"],

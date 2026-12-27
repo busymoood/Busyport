@@ -100,6 +100,7 @@ Edits there change the files on your computer. Type `exit` to leave the shell.
 | --- | --- |
 | `busygo status` | Check the IDE |
 | `busygo list` | Discover running Busyport and [Dev Container workspaces](docs/architecture.md#workspace-discovery) |
+| `busygo attach NAME` | Open a shell in a running [workspace](docs/devcontainers.md#reconnect-with-busygo) (`.` for the current project) |
 | `busygo stop` | Stop it without deleting it |
 | `busygo update` | Update the container image |
 | `busygo config` | Show paths |
