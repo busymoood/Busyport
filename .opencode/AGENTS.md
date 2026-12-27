@@ -50,7 +50,7 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 | `.github/workflows/docker-images.yml` | Shared native builds, candidate tests and GHCR tag promotion |
 | `.github/workflows/pages.yml` | Deploy `site/` from `main` |
 | `.devcontainer/` | Dogfooding dev container based on the pinned published image |
-| `.opencode/devbox-install-agents.md` | Runbook to copy into another repository for devcontainer setup |
+| `.opencode/skills/busyport-*/SKILL.md` | Standalone agent instructions for Raspberry Pi and Dev Container setup |
 
 `docs/architecture.md` and `docs/migration.md` are the user and contributor
 reference for the current layout; keep them synchronized with changes.
