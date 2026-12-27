@@ -54,8 +54,15 @@ nvim` skips this screen. Press Space and pause to see available keys.
 | `Space ny` / `Space y` | Copy URL / selection or line to host clipboard |
 | `Space nr` / `Space nt` | Rename note / browse tags |
 | `Space z` | Toggle focused writing |
+| `Space mp` | Toggle a Leaf preview to the right, keeping focus in the note |
+| `Space mf` | Toggle a full-screen Leaf preview |
 | `s` / `S` | Jump to text / select syntax nodes |
 
 Type `[[` and a letter in insert mode for completion. Use `Ctrl-N` or
 `Ctrl-P`, then Enter. Host clipboard and link gestures depend on your
 terminal's OSC 52 and OSC 8 support.
+
+[Leaf](https://github.com/RivoLink/leaf) reads the saved file. Press `Ctrl-S`
+in the note to refresh the preview. Use `:MarkdownPreview` for the split or
+`:MarkdownPreview!` for full screen. Press `q` in the preview to close it.
+From the shell, run `leaf --watch "My note.md"`.
