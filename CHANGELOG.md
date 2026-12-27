@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-27
+
+### Added
+
+- Notes: Leaf Markdown preview in Neovim, including checksum-pinned binary installation in `Dockerfile.notes`, `MarkdownPreview` command and toggle logic, split/full-screen mappings (`Space mp`, `Space mf`), documentation, architecture notes, and Docker test coverage for preview lifecycle and refresh. (74c272f)
+- CLI: Discover and list Busyport and Dev Container workspaces. (cfc0be1)
+- CLI: Attach to running workspaces by name, ID, or project path. (75afb36)
+- CLI: `busygo completion zsh|bash` command to print completion scripts covering profiles, subcommands, and options; installer support to install completions and source them from shell startup files, with `BUSYGO_NO_COMPLETION` to skip setup; documentation, CI, and regression tests for generated scripts. (dd81ac6)
+- AI: Editable floating preview for AI action results with Keep, Edit, and Discard flows, destination-aware footer, replacement safeguards using `changedtick` and selected byte-range verification, and blockwise selection copying instead of replacement. (63c65d9)
+- Docs: Self-documenting Makefile help target listing available commands from inline descriptions. (f01f556)
+- Agent docs: Standalone Busyport skills for Raspberry Pi and Dev Container setup, replacing the monolithic devbox runbook; agent references and README documentation updated. (d11c302)
+
+### Changed
+
+- CLI: Busygo version bumped to 2.3.0. (db1fc79)
+- Dev Container: Base image updated to `rust-v2.2.0`; removed the now-unneeded Codex install step and its `.dockerignore` exception. (4d9ec0d)
+
+### Fixed
+
+- Docker: Shared Busyport Git identity is exposed at `~/.gitconfig` for tools that ignore `GIT_CONFIG_GLOBAL`, avoiding persistent config seeding from its own shared source. (b37f9cd)
+
 ## [2.2.0] - 2026-12-24
 
 ### Added
