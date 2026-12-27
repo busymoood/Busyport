@@ -72,11 +72,26 @@ end
 local function wait_preview(buf)
   wait_for(function()
     return vim.b.busyport_ai_source == buf
-  end, "Expected a documentation preview")
+  end, "Expected an AI preview")
+  equal(false, vim.bo.buflisted)
+  equal("nofile", vim.bo.buftype)
+  equal(false, vim.bo.modifiable)
+  equal("editor", api.nvim_win_get_config(0).relative)
+end
+
+local function keys(input)
+  api.nvim_feedkeys(api.nvim_replace_termcodes(input, true, false, true), "xt", false)
+end
+
+local function finish(buf, input)
+  local preview = api.nvim_get_current_buf()
+  keys(input)
+  equal(false, api.nvim_buf_is_valid(preview))
+  equal(buf, api.nvim_get_current_buf())
 end
 
 local function apply()
-  api.nvim_feedkeys(api.nvim_replace_termcodes("<CR>", true, false, true), "xt", false)
+  keys("<CR>")
 end
 
 -- A line inserted exactly at the start boundary must stay above the block.
@@ -145,8 +160,9 @@ wait_message("sending the current function")
 api.nvim_buf_set_lines(buf, 1, 2, true, { "  return x + 2;" })
 wait_message("function changed")
 equal("  return x + 2;", lines(buf)[2])
+wait_preview(buf)
+finish(buf, "q")
 equal({}, marks(buf))
-equal(nil, vim.b.busyport_ai_source)
 
 -- A newly added doc while reviewing blocks application too.
 buf = source("c", c, 2)
@@ -216,6 +232,11 @@ wait_for(function()
 end, "Expected a Markdown explanation")
 equal({ "abc" }, vim.fn.readfile(data .. "stdin"))
 equal({ "abc def" }, lines(buf))
+wait_preview(buf)
+finish(buf, "eEdited: <C-s>")
+local register = vim.fn.has("clipboard") == 1 and "+" or '"'
+equal("Edited: This code is a test fixture.", vim.fn.getreg(register))
+equal({ "abc def" }, lines(buf))
 
 -- Copyediting requires a selection, and the draft does not change the source.
 local prose = { "We use it. It work.", "Run `busyport-ai list` for details.", "Unrelated." }
@@ -241,7 +262,15 @@ equal({ "It work." }, vim.fn.readfile(data .. "stdin"))
 equal({ "It works." }, lines(api.nvim_get_current_buf()))
 equal(prose, lines(buf))
 
-api.nvim_set_current_buf(buf)
+finish(buf, "eDiscard this<Esc>q")
+equal(prose, lines(buf))
+api.nvim_win_set_cursor(0, { 1, 11 })
+keys("v$ aa")
+wait_preview(buf)
+finish(buf, "<CR>")
+equal("We use it. It works.", lines(buf)[1])
+vim.cmd("silent undo")
+equal(prose, lines(buf))
 vim.env.AI_TEST_OUTPUT = "We use it. It works.\n" .. prose[2]
 vim.cmd("1,2AIAction improve-english")
 wait_for(function()
@@ -250,6 +279,16 @@ end, "Expected a revised draft for the line range")
 equal({ prose[1], prose[2] }, vim.fn.readfile(data .. "stdin"))
 equal({ "We use it. It works.", prose[2] }, lines(api.nvim_get_current_buf()))
 equal(prose, lines(buf))
+finish(buf, "eUpdated: <Esc><CR>")
+equal({ "Updated: We use it. It works.", prose[2], prose[3] }, lines(buf))
+
+vim.cmd("1AIAction improve-english")
+wait_preview(buf)
+api.nvim_buf_set_lines(buf, 0, 1, true, { "Manual change" })
+apply()
+wait_message("The source changed")
+equal("Manual change", lines(buf)[1])
+finish(buf, "q")
 
 -- Custom instructions are optional to submit, but a selection is required.
 buf = source("text", { "abc def", "private" })
@@ -282,6 +321,28 @@ equal(before + 1, requests())
 equal({ prompt = "Résume en français", selection = "abc" }, vim.json.decode(vim.fn.readfile(data .. "stdin")[1]))
 equal({ "Résumé." }, lines(api.nvim_get_current_buf()))
 equal({ "abc def", "private" }, lines(buf))
+finish(buf, "<CR>")
+equal({ "Résumé. def", "private" }, lines(buf))
+
+-- A backwards selection ending in a multibyte character preserves both sides.
+buf = source("text", { "a été ici" }, 1, 5)
+vim.env.AI_TEST_OUTPUT = "Résumé."
+keys("v2h aa")
+wait_preview(buf)
+finish(buf, "<CR>")
+equal({ "a Résumé. ici" }, lines(buf))
+
+buf = source("text", { "one", "two" })
+vim.env.AI_TEST_OUTPUT = "Revised."
+keys("V aa")
+wait_preview(buf)
+finish(buf, "<CR>")
+equal({ "Revised.", "two" }, lines(buf))
+keys("<C-v>j aa")
+wait_preview(buf)
+finish(buf, "<CR>")
+equal({ "Revised.", "two" }, lines(buf))
+equal("Revised.", vim.fn.getreg(register))
 
 -- The changelog asks for a range and opens a draft that :write can save.
 vim.fn.writefile({ "Original changelog" }, "CHANGELOG.md")
@@ -297,6 +358,8 @@ end, "Expected a Markdown changelog")
 vim.cmd("write generated.md")
 equal("## [Unreleased]", vim.fn.readfile("generated.md")[1])
 equal({ "Original changelog" }, vim.fn.readfile("CHANGELOG.md"))
+finish(buf, "<CR>")
+assert(vim.fn.getreg(register):find("## [Unreleased]", 1, true))
 
 -- A merge request uses an explicit range and can update a selected draft.
 buf = source("markdown", { "Existing review notes", "Unselected notes" })
@@ -323,3 +386,21 @@ assert(mr_context:find("Additional context supplied by the user:\nExisting revie
 assert(not mr_context:find("Unselected notes", 1, true))
 equal({ "# Summary", "", "Review this change." }, lines(api.nvim_get_current_buf()))
 equal({ "Existing review notes", "Unselected notes" }, lines(buf))
+finish(buf, "<CR>")
+equal("# Summary\n\nReview this change.", vim.fn.getreg(register))
+equal({ "Existing review notes", "Unselected notes" }, lines(buf))
+
+-- A commit proposal may be closed manually and immediately regenerated.
+buf = source("text", { "Unchanged" })
+vim.fn.writefile({ "New feature" }, "feature.txt")
+equal(0, vim.system({ "git", "add", "feature.txt" }):wait().code)
+vim.cmd("AIAction commit")
+wait_preview(buf)
+local draft = api.nvim_get_current_buf()
+vim.cmd.close()
+equal(false, api.nvim_buf_is_valid(draft))
+vim.cmd("AIAction commit")
+wait_preview(buf)
+finish(buf, "<CR>")
+equal("feat(test): add fixture", vim.fn.getreg(register))
+equal({ "Unchanged" }, lines(buf))

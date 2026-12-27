@@ -1,6 +1,7 @@
 local M = {}
 local api = vim.api
 local context = require("config.ai_action_context")
+local preview = require("config.ai_action_preview")
 local marks = api.nvim_create_namespace("busyport_ai_actions")
 local active = {}
 
@@ -65,14 +66,6 @@ local function run_cli(args, options, callback)
   return job
 end
 
-local function draft(text, filetype)
-  local buf = api.nvim_create_buf(true, false)
-  vim.bo[buf].filetype = filetype
-  api.nvim_buf_set_lines(buf, 0, -1, false, vim.split(text, "\n", { plain = true }))
-  vim.cmd.split()
-  api.nvim_win_set_buf(0, buf)
-end
-
 local function current_target(request)
   local buf = request.buf
   if not api.nvim_buf_is_loaded(buf) or not vim.bo[buf].modifiable or vim.bo[buf].filetype ~= request.filetype then
@@ -114,44 +107,72 @@ local function insert_lines(text, indent)
   end, vim.split(text, "\n", { plain = true }))
 end
 
-local function preview(request, text)
-  local target, problem = current_target(request)
-  if not target then
-    clear(request)
-    notify(problem .. " The generated comment is available as a draft.", vim.log.levels.WARN)
-    draft(text, "")
-    return
+local function copy(lines)
+  local clipboard = vim.fn.has("clipboard") == 1
+  local register = clipboard and "+" or '"'
+  if vim.fn.setreg(register, lines, "v") ~= 0 then
+    notify("Could not copy the proposal.", vim.log.levels.ERROR)
+    return false
   end
-  local preview_buf = api.nvim_create_buf(false, true)
-  request.preview = preview_buf
-  vim.b[preview_buf].busyport_ai_source = request.buf
-  vim.bo[preview_buf].bufhidden = "wipe"
-  vim.bo[preview_buf].filetype = request.filetype
-  api.nvim_buf_set_lines(preview_buf, 0, -1, false, insert_lines(text, target.indent))
-  vim.bo[preview_buf].modifiable = false
-  local win = api.nvim_open_win(preview_buf, true, { split = "below", win = 0 })
-  vim.wo[win].winbar = "AI documentation preview    Enter: apply    q: discard"
-  api.nvim_create_autocmd("BufWipeout", {
-    buffer = preview_buf,
-    callback = function()
+  notify(clipboard and "Copied to clipboard." or "Copied to the unnamed register. Paste with p.")
+  return true
+end
+
+local function show_proposal(request, action, text)
+  local lines = vim.split(text, "\n", { plain = true })
+  local filetype = action.output == "stdout" and "" or "markdown"
+  local destination = "copy"
+  local keep = copy
+  if action.output == "insert_before" then
+    local target, problem = current_target(request)
+    filetype = request.filetype
+    if target then
+      destination = "insert"
+      lines = insert_lines(text, target.indent)
+      keep = function(edited)
+        local latest, reason = current_target(request)
+        if not latest then
+          notify(reason, vim.log.levels.WARN)
+          return false
+        end
+        api.nvim_buf_set_lines(request.buf, latest.start_row, latest.start_row, true, edited)
+        return true
+      end
+    else
+      notify(problem .. " Keep will copy the comment.", vim.log.levels.WARN)
+    end
+  elseif (action.id == "improve-english" or action.id == "custom") and request.range then
+    destination = "replace selection"
+    keep = function(edited)
+      local buf, range = request.buf, request.range
+      if
+        not api.nvim_buf_is_loaded(buf)
+        or not vim.bo[buf].modifiable
+        or api.nvim_buf_get_changedtick(buf) ~= request.tick
+      then
+        notify("The source changed or is no longer editable. Run the action again.", vim.log.levels.WARN)
+        return false
+      end
+      api.nvim_buf_set_text(buf, range.row, range.col, range.last_row, range.end_col, edited)
+      return true
+    end
+  end
+  preview.open(request, {
+    label = action.label,
+    filetype = filetype,
+    lines = lines,
+    destination = destination,
+    on_keep = function(edited)
+      if keep(edited) then
+        clear(request)
+      end
+    end,
+    on_close = function()
       if active[request.buf] == request then
-        request.preview = nil
         clear(request)
       end
     end,
   })
-  vim.keymap.set("n", "q", function()
-    cancel(request.buf, true)
-  end, { buffer = preview_buf, desc = "Discard AI documentation" })
-  vim.keymap.set("n", "<CR>", function()
-    local latest, reason = current_target(request)
-    if not latest then
-      notify(reason, vim.log.levels.WARN)
-      return
-    end
-    api.nvim_buf_set_lines(request.buf, latest.start_row, latest.start_row, true, insert_lines(text, latest.indent))
-    clear(request)
-  end, { buffer = preview_buf, desc = "Apply AI documentation" })
 end
 
 local context_labels = {
@@ -193,24 +214,19 @@ local function generate(request, action, input, range)
       return
     end
     local text = result:gsub("\n$", "")
-    if action.output == "insert_before" then
-      if action.validation == "doxygen" and request.target.parameters then
-        local tags = text:gsub("([@\\]param)%s*%b[]", "%1 ")
-        for names in tags:gmatch("[@\\]param[ \t]+([%w_,]+)") do
-          for param in names:gmatch("[%w_]+") do
-            if not request.target.parameters[param] then
-              clear(request)
-              notify("AIChat documented an unknown parameter: " .. param, vim.log.levels.ERROR)
-              return
-            end
+    if action.validation == "doxygen" and request.target and request.target.parameters then
+      local tags = text:gsub("([@\\]param)%s*%b[]", "%1 ")
+      for names in tags:gmatch("[@\\]param[ \t]+([%w_,]+)") do
+        for param in names:gmatch("[%w_]+") do
+          if not request.target.parameters[param] then
+            clear(request)
+            notify("AIChat documented an unknown parameter: " .. param, vim.log.levels.ERROR)
+            return
           end
         end
       end
-      preview(request, text)
-    else
-      clear(request)
-      draft(text, action.output == "new_buffer" and "markdown" or "")
     end
+    show_proposal(request, action, text)
   end)
 end
 
@@ -385,7 +401,7 @@ local function choose(actions, request)
   end
 end
 
-local function dispatch(id, selection)
+local function dispatch(id, selection, range)
   local buf = api.nvim_get_current_buf()
   if active[source_buffer()] then
     notify("An AI action is already open for this buffer. Use :AIActionCancel first.", vim.log.levels.WARN)
@@ -408,6 +424,7 @@ local function dispatch(id, selection)
     tick = api.nvim_buf_get_changedtick(buf),
     filetype = vim.bo[buf].filetype,
     selection = selection,
+    range = range,
   }
   run_cli({ "list", "--json" }, { text = true, timeout = 5000 }, function(result, problem)
     if problem then
@@ -438,11 +455,13 @@ end
 
 function M.setup()
   api.nvim_create_user_command("AIAction", function(args)
-    local selection
+    local selection, range
     if args.range > 0 then
-      selection = table.concat(api.nvim_buf_get_lines(0, args.line1 - 1, args.line2, false), "\n")
+      local lines = api.nvim_buf_get_lines(0, args.line1 - 1, args.line2, false)
+      selection = table.concat(lines, "\n")
+      range = { row = args.line1 - 1, col = 0, last_row = args.line2 - 1, end_col = #lines[#lines] }
     end
-    dispatch(args.args, selection)
+    dispatch(args.args, selection, range)
   end, { nargs = "?", range = true, desc = "Run a Busyport AI action" })
   api.nvim_create_user_command("AIActionCancel", function()
     cancel(source_buffer(), false)
@@ -451,12 +470,23 @@ function M.setup()
     dispatch("")
   end, { desc = "AI Actions" })
   vim.keymap.set("x", "<leader>aa", function()
-    local region = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), {
-      type = vim.fn.mode(),
-      exclusive = vim.o.selection == "exclusive",
-    })
+    local anchor, cursor = vim.fn.getpos("v"), vim.fn.getpos(".")
+    local opts = { type = vim.fn.mode(), exclusive = vim.o.selection == "exclusive" }
+    local region = vim.fn.getregion(anchor, cursor, opts)
+    local range
+    -- Only replace a contiguous byte range matching exactly what was sent.
+    if opts.type ~= "\22" and #region > 0 then
+      local first = vim.fn.getregionpos(anchor, cursor, opts)[1][1]
+      local row, col = first[2] - 1, math.max(0, first[3] - 1)
+      local last_row = row + #region - 1
+      local end_col = (#region == 1 and col or 0) + #region[#region]
+      local ok, original = pcall(api.nvim_buf_get_text, 0, row, col, last_row, end_col, {})
+      if ok and vim.deep_equal(original, region) then
+        range = { row = row, col = col, last_row = last_row, end_col = end_col }
+      end
+    end
     vim.cmd.normal({ args = { "\27" }, bang = true })
-    dispatch("", table.concat(region, "\n"))
+    dispatch("", table.concat(region, "\n"), range)
   end, { desc = "AI Actions for selection" })
   api.nvim_create_autocmd("BufUnload", {
     group = api.nvim_create_augroup("busyport_ai_actions", { clear = true }),
