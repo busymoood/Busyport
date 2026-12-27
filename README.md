@@ -20,8 +20,9 @@ Install the latest release:
 curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh
 ```
 
-The installer verifies the download and puts `busygo` in `~/.local/bin`.
-If that directory is not in your `PATH`, it prints the line to add. To inspect
+The installer verifies the download, puts `busygo` in `~/.local/bin` and
+enables zsh and bash command completion. If `~/.local/bin` is not in your
+`PATH`, it prints the line to add. To inspect
 the script or install an archive manually, see the
 [installation guide](docs/installation.md). Testing an unreleased build?
 Use the [preview artifacts](docs/installation.md#preview-builds).

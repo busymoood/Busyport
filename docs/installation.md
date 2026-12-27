@@ -9,7 +9,8 @@ macOS Intel and 32-bit ARM are not supported. WSL 2 validation is pending.
 Each [GitHub Release](https://github.com/busymoood/Busyport/releases) includes
 `install.sh`. It detects your platform, downloads the matching archive and
 `SHA256SUMS`, verifies the SHA-256 checksum, and installs `busygo` in
-`~/.local/bin` without `sudo`. It does not touch `~/.config/devbox` or your
+`~/.local/bin` without `sudo`. It also enables [shell completion](#shell-completion)
+for Zsh and Bash by default. It does not touch `~/.config/devbox` or your
 Docker volumes.
 
 ```sh
@@ -95,8 +96,46 @@ Add the `export` line to your shell profile if needed. To restore the saved
 executable, run `mv "$HOME/.local/bin/busygo.previous" "$HOME/.local/bin/busygo"`.
 With `install.sh`, rerun the same command to upgrade; to roll back, install an
 earlier release with `BUSYGO_VERSION=v2.0.0` or restore a saved copy first.
-Upgrading the CLI changes only the executable. `busygo update` updates the
-container image.
+To update the container image separately, run `busygo update`.
+
+## Shell completion
+
+**Installed with `install.sh`?** The installer generates the completion files
+and configures your shell to load them in new terminals. To enable completion
+in your **current terminal**, run just the `source` line for your shell below.
+
+**Installed the binary manually?** On the host, run the full block for your
+shell. Then add **only the `source` line** to the indicated startup file so
+new terminals load it too. Rerun the block after a manual upgrade to refresh
+the list of commands.
+
+### Zsh
+
+Add the `source` line to `~/.zshrc`.
+
+```zsh
+mkdir -p "$HOME/.local/share/busygo/completions"
+busygo completion zsh > "$HOME/.local/share/busygo/completions/_busygo"
+source "$HOME/.local/share/busygo/completions/_busygo"
+```
+
+### Bash
+
+Add the `source` line to `~/.bashrc`.
+
+```bash
+mkdir -p "$HOME/.local/share/busygo/completions"
+busygo completion bash > "$HOME/.local/share/busygo/completions/busygo.bash"
+source "$HOME/.local/share/busygo/completions/busygo.bash"
+```
+
+If you use a Bash login shell, make sure `~/.bash_profile` loads `~/.bashrc`
+or add the line to `~/.bash_profile` instead.
+
+### Test completion
+
+Type `busygo stat` and press **Tab**. The shell should complete it to
+`busygo status`. Repeat in a new terminal to check that the change persists.
 
 ## Image updates
 
