@@ -2,3 +2,4 @@
 *.swp
 /.ai.env
 /cli/target/
+/ai/actions/target/
