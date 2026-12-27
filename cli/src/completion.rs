@@ -9,6 +9,8 @@ use crate::args::Shell;
 
 /// Commands accepted on the default IDE profile, including profile shortcuts.
 const IDE_COMMANDS: &[&str] = &[
+    "list",
+    "ls",
     "start",
     "shell",
     "rust",
