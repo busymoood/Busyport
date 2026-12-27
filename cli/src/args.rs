@@ -13,6 +13,15 @@ use std::ffi::OsString;
 
 use anyhow::{Result, bail, ensure};
 
+/// Supported shells for `busygo completion <shell>`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Shell {
+    /// Zsh completion script.
+    Zsh,
+    /// Bash completion script.
+    Bash,
+}
+
 /// One of BusyGo's three Docker environments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Profile {
@@ -31,6 +40,8 @@ pub(crate) enum Action {
     Help,
     /// Print the CLI version (`--version` or `-V`).
     Version,
+    /// Print a shell completion script (`completion zsh|bash`).
+    Completion(Shell),
     /// Show effective configuration paths (`config`).
     Config,
     /// Initialize missing configuration without starting Docker (`config init`).
@@ -106,6 +117,7 @@ impl Action {
             self,
             Self::Help
                 | Self::Version
+                | Self::Completion(_)
                 | Self::Config
                 | Self::Git(GitAction::Status | GitAction::Key)
                 | Self::Status { .. }
@@ -196,6 +208,15 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
                 None => Action::Config,
                 Some(arg) if arg == "init" => Action::Init,
                 Some(arg) if arg == "edit" => Action::Edit,
+                _ => bail!("{usage}"),
+            }
+        }
+        "completion" => {
+            let usage = format!("usage: {program} completion zsh|bash");
+            ensure!(profile == Profile::Ide && args.len() == 1, "{usage}");
+            match args.next().unwrap_or_default().to_string_lossy().as_ref() {
+                "zsh" => Action::Completion(Shell::Zsh),
+                "bash" => Action::Completion(Shell::Bash),
                 _ => bail!("{usage}"),
             }
         }
@@ -308,7 +329,32 @@ pub(crate) fn parse(program: &str, mut args: Vec<OsString>) -> Result<(Profile, 
 
 #[cfg(test)]
 mod tests {
-    use super::{Action, Profile, parse, valid_tag};
+    use super::{Action, Profile, Shell, parse, valid_tag};
+
+    /// Checks `completion` accepts only zsh or bash on the default profile.
+    #[test]
+    fn completion_requires_supported_shell() {
+        assert_eq!(
+            parse("busygo", vec!["completion".into(), "zsh".into()]).unwrap(),
+            (Profile::Ide, Action::Completion(Shell::Zsh))
+        );
+        assert_eq!(
+            parse("busygo", vec!["completion".into(), "bash".into()]).unwrap(),
+            (Profile::Ide, Action::Completion(Shell::Bash))
+        );
+        for args in [
+            vec!["completion".into()],
+            vec!["completion".into(), "fish".into()],
+            vec!["completion".into(), "zsh".into(), "extra".into()],
+            vec!["rust".into(), "completion".into(), "zsh".into()],
+        ] {
+            let error = parse("busygo", args).unwrap_err().to_string();
+            assert!(
+                error.contains("usage: busygo completion zsh|bash"),
+                "{error}"
+            );
+        }
+    }
 
     /// Checks the Docker tag length and character rules.
     #[test]

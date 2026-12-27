@@ -25,6 +25,7 @@ Usage: busygo [rust | note] [command]
   note switch TAG       Select notes, preview-notes or notes-vX.Y.Z
   uninstall [--purge]   Remove the container and unused image
   uninstall --all       Remove all profiles; --purge also deletes volumes
+  completion zsh | bash Print a shell completion script
   --version             Show the BusyGo version
   help                  Show this help
 

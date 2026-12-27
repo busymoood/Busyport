@@ -5,9 +5,10 @@
 #   curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh | sh
 #
 # Optional environment variables:
-#   BUSYGO_VERSION       Release tag to install (default: latest stable release)
-#   BUSYGO_INSTALL_DIR   Destination directory (default: ~/.local/bin)
-#   BUSYGO_RELEASE_BASE  Override the download base URL (mirrors or tests)
+#   BUSYGO_VERSION         Release tag to install (default: latest stable release)
+#   BUSYGO_INSTALL_DIR     Destination directory (default: ~/.local/bin)
+#   BUSYGO_RELEASE_BASE    Override the download base URL (mirrors or tests)
+#   BUSYGO_NO_COMPLETION   Set to 1 to skip zsh and bash completion setup
 set -eu
 
 REPO="busymoood/Busyport"
@@ -15,6 +16,43 @@ REPO="busymoood/Busyport"
 fail() {
   printf 'install.sh: %s\n' "$*" >&2
   exit 1
+}
+
+warn() {
+  printf 'install.sh: warning: %s\n' "$*" >&2
+}
+
+add_completion_line() {
+  rc_file=$1
+  line=$2
+  if [ ! -f "$rc_file" ]; then
+    : >> "$rc_file" || {
+      warn "could not create $rc_file; add this line manually:"
+      printf '  %s\n' "$line" >&2
+      return 0
+    }
+  fi
+  if grep -Fqx -- "$line" "$rc_file"; then
+    return 0
+  fi
+  if ! printf '\n# BusyGo shell completion\n%s\n' "$line" >> "$rc_file"; then
+    warn "could not update $rc_file; add this line manually:"
+    printf '  %s\n' "$line" >&2
+  fi
+  return 0
+}
+
+install_completion() {
+  shell_name=$1
+  destination=$2
+  if "$binary" completion "$shell_name" > "$destination.tmp" &&
+    chmod 644 "$destination.tmp" &&
+    mv -f "$destination.tmp" "$destination"; then
+    return 0
+  fi
+  rm -f "$destination.tmp"
+  warn "could not install $shell_name completion at $destination."
+  return 1
 }
 
 os=$(uname -s)
@@ -106,6 +144,36 @@ staged=
 
 binary="$install_dir/busygo"
 printf 'Installed %s at %s\n' "$installed" "$binary"
+
+if [ "${BUSYGO_NO_COMPLETION:-}" = "1" ]; then
+  :
+elif [ -z "${HOME:-}" ]; then
+  warn "HOME is unset; skipped zsh and bash completion."
+else
+  completion_dir="$HOME/.local/share/busygo/completions"
+  if mkdir -p "$completion_dir"; then
+    zsh_completion="$completion_dir/_busygo"
+    bash_completion="$completion_dir/busygo.bash"
+
+    # shellcheck disable=SC2016 # keep $HOME for the shell startup file
+    zsh_line='[ -r "$HOME/.local/share/busygo/completions/_busygo" ] && . "$HOME/.local/share/busygo/completions/_busygo"'
+    # shellcheck disable=SC2016 # keep $HOME for the shell startup file
+    bash_line='[ -r "$HOME/.local/share/busygo/completions/busygo.bash" ] && . "$HOME/.local/share/busygo/completions/busygo.bash"'
+
+    if install_completion zsh "$zsh_completion"; then
+      zsh_rc="${ZDOTDIR:-$HOME}/.zshrc"
+      add_completion_line "$zsh_rc" "$zsh_line"
+    fi
+    if install_completion bash "$bash_completion"; then
+      add_completion_line "$HOME/.bashrc" "$bash_line"
+      if [ -f "$HOME/.bash_profile" ] && ! grep -Fq '.bashrc' "$HOME/.bash_profile"; then
+        add_completion_line "$HOME/.bash_profile" "$bash_line"
+      fi
+    fi
+  else
+    warn "could not create $completion_dir; skipped shell completion setup."
+  fi
+fi
 
 case ":${PATH:-}:" in
   *":$install_dir:"*) ;;

@@ -11,6 +11,7 @@
 //! [`status`], read-only diagnostics in [`doctor`] and cleanup in [`uninstall`].
 
 mod args;
+mod completion;
 mod config;
 mod console;
 mod docker;
@@ -88,6 +89,10 @@ fn run(console: &mut Console) -> Result<()> {
     let program = args.next().context("missing executable name")?;
     let program = program.to_string_lossy();
     let (profile, action) = args::parse(&program, args.collect())?;
+    if let Action::Completion(shell) = action {
+        console.print(completion::script(shell))?;
+        return Ok(());
+    }
     if action == Action::Version {
         console.println(format_args!("busygo {}", env!("CARGO_PKG_VERSION")))?;
         return Ok(());
