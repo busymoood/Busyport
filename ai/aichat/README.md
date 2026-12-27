@@ -37,31 +37,47 @@ The Busyport image includes the action registry, prompts and Tree-sitter
 parsers for C, C++ and Rust. Press `<leader>aa` in normal or visual mode to
 open the contextual action picker, or use `:AIAction <id>` directly.
 
+Results open in a temporary floating preview. Press `Enter` to **Keep**,
+`q` to **Discard**, or `e` to **Edit**. After editing, press `Ctrl-S` to
+keep your changes, or `Esc` to return to normal mode and use `Enter` or `q`.
+Keeping or discarding closes the preview and removes its buffer.
+
+The footer shows what **Keep** will do:
+
+- **Replace selection** for `improve-english` and `custom`. If the source
+  buffer changes after selection, rerun the action before replacing text.
+  Blockwise selections use **Copy** instead.
+- **Insert** for `doxygen` and `rustdoc`, above the original function.
+- **Copy** for `explain`, `changelog`, `merge-request` and `commit`. Paste
+  from the system clipboard or, without a clipboard provider, use `p` in
+  Neovim. You can also save a preview with `:write path.md` before closing it.
+
+Use `u` in the source buffer to undo a replacement or insertion.
+
 | Action ID | How to use it |
 | --- | --- |
 | `doxygen` | Put the cursor in a C/C++ function to draft a Doxygen block. |
 | `rustdoc` | Put the cursor in a Rust function or method to draft comments before its attributes. |
-| `explain` | Select code in any language, or put the cursor in a C/C++/Rust function. Read the result in a new Markdown buffer. An Ex range such as `:10,15AIAction explain` sends those full lines. |
-| `changelog` | Confirm or edit the suggested `TAG..HEAD` range. With no reachable tag, enter the range yourself. Edit or save the new Markdown buffer with `:write path.md`. |
-| `merge-request` | Enter `TARGET..SOURCE`, for example `origin/main..HEAD`. The Markdown draft opens in a new buffer. To include notes, test results or an existing description, select that text before opening the picker, or use an Ex range such as `:1,20AIAction merge-request`. |
+| `explain` | Select code in any language, or put the cursor in a C/C++/Rust function. An Ex range such as `:10,15AIAction explain` sends those full lines. |
+| `changelog` | Confirm or edit the suggested `TAG..HEAD` range. With no reachable tag, enter the range yourself. |
+| `merge-request` | Enter `TARGET..SOURCE`, for example `origin/main..HEAD`. To include notes, test results or an existing description, select that text before opening the picker, or use an Ex range such as `:1,20AIAction merge-request`. |
 | `commit` | Stage changes, then open a draft based on the staged diff. |
-| `improve-english` | Select a passage and choose **Improve Technical English**. An Ex range such as `:10,15AIAction improve-english` sends those full lines. The revised text opens in a new Markdown buffer for review. |
+| `improve-english` | Select a passage and choose **Improve Technical English**. An Ex range such as `:10,15AIAction improve-english` sends those full lines. |
 | `custom` | Select text or code in any file, press `<leader>aa` and choose **Custom Prompt**, or run `:10,15AIAction custom` for whole lines. |
 
 For **Custom Prompt**, enter a one-line instruction such as “Explain this
 function in French” and press `Enter`. Press `Esc` or submit an empty prompt
 to cancel without sending anything. AIChat receives your instruction and the
-selection. The response opens in a new Markdown buffer; the original stays intact.
+selection. Review the response before replacing the selection.
 
 Use `improve-english` for drafts of READMEs, API docs, pull request descriptions,
 issues, and code comments. It asks AIChat to improve clarity and grammar while
-preserving the technical meaning and formatting. The source buffer is unchanged.
+preserving the technical meaning and formatting.
 
-The Doxygen and Rustdoc actions open a preview: press `Enter` to insert or `q` to
-discard it. Existing documentation is left alone. If the function changes
+The Doxygen and Rustdoc actions leave existing documentation alone. If the function changes
 after the request starts, the comment cannot be applied to it. Review generated
-documentation before applying, including any Rust `unsafe` contract, and
-use `u` in the source buffer to undo an insertion. Use `:AIActionCancel` to
+documentation before applying, including any Rust `unsafe` contract.
+Use `:AIActionCancel` to
 cancel a running request for the current buffer. `:AIAction` also opens the
 picker if an optional LazyVim plugin uses `<leader>aa`.
 
