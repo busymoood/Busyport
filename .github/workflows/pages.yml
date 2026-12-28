@@ -32,7 +32,7 @@ jobs:
       - name: Assemble static site
         run: |
           mkdir -p "$RUNNER_TEMP/busyport-pages"
-          cp site/index.html site/styles.css assets/img/logo.png assets/busyport_demo.mp4 "$RUNNER_TEMP/busyport-pages/"
+          cp site/index.html site/styles.css site/busyport_demo.jpg assets/img/logo.png assets/busyport_demo.mp4 "$RUNNER_TEMP/busyport-pages/"
 
       - uses: actions/upload-pages-artifact@v5
         with:
