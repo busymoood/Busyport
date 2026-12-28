@@ -1,5 +1,5 @@
 # Pin the multi-platform index so amd64 and arm64 use the same release.
-FROM ghcr.io/busymoood/docker-ide:rust-v2.2.0@sha256:035ad5a2c7fa431643a03cad85021a8697db52addf897508b369c2463cb4c7a2
+FROM ghcr.io/busymoood/docker-ide:rust-v2.3.1@sha256:d7e55dafadb2e297fc5e1efd165230b78e68d7e1dd1f33c73e882841762ef96c
 
 USER root
 RUN apt-get update \
