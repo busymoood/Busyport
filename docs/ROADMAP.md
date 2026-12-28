@@ -3,7 +3,9 @@
 Bring your terminal setup into a project's existing development container while
 keeping its compiler, debugger, dependencies and build commands intact.
 
-This proposal starts from [BusyGo v2.0.0](https://github.com/busymoood/Busyport/releases/tag/v2.0.0).
+As of [BusyGo v2.3.1](../CHANGELOG.md), `busygo doctor` checks the host,
+`busygo list` finds workspaces and `busygo attach` opens a shell using
+the tools already in a running workspace.
 Milestones describe the intended order of work. We assign version numbers
 when preparing each release, following [Semantic Versioning](https://semver.org/).
 Proposed command names may change.
@@ -16,7 +18,8 @@ the [changelog](../CHANGELOG.md) for shipped changes.
 | --- | --- | --- |
 | I want a standalone IDE | `busygo start` then `busygo shell` (available) | BusyGo manages its own container. |
 | I already have a shell inside a project container | `busygo env install` then `busygo env shell` (proposed) | Install tools for the current user without requiring Docker inside the container. |
-| My project container is running | `busygo attach <container>` (proposed) | Install or reuse the environment from the host without rebuilding. |
+| My project workspace is running | [`busygo list` then `busygo attach TARGET`](commands.md#find-and-open-workspaces) (available) | Open a shell in a Busyport profile or Dev Container. |
+| I want Busyport tools in a running container | Host-assisted installation (proposed) | Install or reuse the environment without rebuilding, with explicit consent. |
 | I can rebuild the project's Dev Container | `busygo dev up` then `busygo dev shell` (proposed) | Add a personal Feature at build time without editing tracked project files. |
 
 **First end-to-end goal:** open LazyVim in a running third-party container,
@@ -30,7 +33,7 @@ the tools and configuration. The project owns the build environment.
 
 ```text
 Standalone image       Running container       Dev Container build
-Dockerfile             busygo attach           Personal Feature
+Dockerfile             Opt-in installer        Personal Feature
      |                        |                        |
      +------------------------+------------------------+
                               |
@@ -57,10 +60,10 @@ attempts to restore the previous container's name and running or stopped state.
       workspace permissions and mount problems without printing secrets.
 - [ ] Keep the backup until the replacement passes a bounded readiness check
       after `docker start`. Trigger rollback if the check fails or times out.
-- [ ] Extend the [volume comparison](security.md) with instructions for preserving
-      tool state before changing defaults. BusyGo and Dev Containers currently
-      use separate IDE volumes (`devbox-local` and `devbox-home`) and Rust
-      volumes (`devbox-rust-local` and `devbox-rust-home`).
+- [x] Document [which volumes BusyGo and Dev Containers share](security.md)
+      and which tool state volumes are separate.
+- [ ] Add and test backup and restore instructions for tool state before
+      changing volume defaults.
 - [x] Show which profiles expose the Docker socket, SSH agent or AI credentials.
 - [ ] Make each permission configurable and document the impact on existing users.
 
@@ -90,10 +93,13 @@ open Neovim, search the workspace and uninstall. Existing dotfiles and the
 parent shell's environment remain unchanged. Missing dependencies produce an
 actionable diagnostic before any partial installation becomes active.
 
-### 3. Attach from the host
+### 3. Install tools from the host
 
-- [ ] Implement `busygo attach <container>` for running Linux containers.
-      Add explicit user and working-directory overrides for ambiguous targets.
+- [x] Discover Busyport and Dev Container workspaces with `busygo list`.
+- [x] Open a shell with `busygo attach TARGET`, with optional user, shell
+      and working-directory overrides.
+- [ ] Add an explicit installation step for running third-party containers.
+      Keep ordinary `busygo attach` free of installation side effects.
 - [ ] Resolve the target user's home, CPU architecture, libc and writable
       directories. Select the payload for the container, even on a different host OS.
 - [ ] Transfer the verified payload from the host and reuse the installer from
@@ -101,11 +107,12 @@ actionable diagnostic before any partial installation becomes active.
 - [ ] Keep Docker access on the host. Do not forward credentials or add mounts
       automatically. Never stop, rename or remove a third-party container on exit.
 - [ ] Explain which files survive a restart and which may disappear when the
-      project recreates its container. Reinstall on the next attach if needed.
+      project recreates its container. Explain how to repeat the installation.
 
-**Acceptance test:** attach twice to a container with a custom user and workspace.
-The second session starts without downloading tools. Exit leaves the project's
-original process running. Recreate the container and verify that attach works again.
+**Acceptance test:** request installation twice in a container with a custom
+user and workspace. The second run reuses the tools. Open and exit a shell
+and verify that the project's original process keeps running. Recreate the
+container and repeat the installation.
 
 ### 4. Publish a personal Dev Container Feature
 
@@ -127,8 +134,8 @@ teammate can still use the original configuration.
 
 - [ ] Add `busygo dev up` and `busygo dev shell` using the official Dev Container CLI.
       Reuse its handling of Compose services, lifecycle commands and remote users.
-- [ ] Detect an existing container that lacks the Feature. Offer attach for the
-      current session or an explicit rebuild for repeatable installation.
+- [ ] Detect an existing container that lacks the Feature. Offer an opt-in
+      installation for this container or a rebuild for repeatable installation.
 - [ ] Support projects with multiple Dev Container configurations through an
       explicit selection. Show the selected configuration and service before a rebuild.
 - [ ] Document how to return to the project's standard workflow without losing
@@ -143,7 +150,8 @@ service connectivity from the Busyport shell.
 Use a small STM32 project with a working CMake preset, Arm GNU Toolchain and
 clangd already installed. Record the compiler path, compiler version, build
 result and Git status before the test. The commands below illustrate the
-proposed workflow for a fixture named `firmware-dev`.
+workflow for a running Dev Container named `firmware-dev` after the proposed
+installer has set up Busyport tools. `attach` alone opens the shell.
 
 ```sh
 # On the host, with the project container already running

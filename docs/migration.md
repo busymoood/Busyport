@@ -94,7 +94,10 @@ directories cannot be rolled back.
 
 ## Validation
 
-Simulated CLI tests run on Linux and macOS in CI. Real Docker integration
+Simulated CLI tests run on Linux and macOS in CI. The
+[contract suites](../CONTRIBUTING.md#checks) use Python 3 and a fake Docker
+client. Users of the published BusyGo binary do not need Python.
+Real Docker integration
 runs on disposable native Linux AMD64 and ARM64 runners. The native macOS
 Apple Silicon binary is tested manually with Docker Desktop; WSL 2 validation
 remains pending.

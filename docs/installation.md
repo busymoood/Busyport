@@ -35,14 +35,16 @@ sh install.sh
 Pin a release or choose another install directory with environment variables:
 
 ```sh
-curl -fsSL https://github.com/busymoood/Busyport/releases/download/v2.0.0/install.sh \
-  | BUSYGO_VERSION=v2.0.0 sh
+version=v2.3.1
+curl -fsSL "https://github.com/busymoood/Busyport/releases/download/$version/install.sh" \
+  | BUSYGO_VERSION="$version" sh
 curl -fsSL https://github.com/busymoood/Busyport/releases/latest/download/install.sh \
   | BUSYGO_INSTALL_DIR="$HOME/bin" sh
 ```
 
 `BUSYGO_VERSION` defaults to the latest stable release. `BUSYGO_INSTALL_DIR`
-must be an absolute path.
+must be an absolute path. Set `BUSYGO_NO_COMPLETION=1` for the installer
+to skip completion files and shell startup edits.
 
 ## Manual installation
 
@@ -95,7 +97,8 @@ busygo --version
 Add the `export` line to your shell profile if needed. To restore the saved
 executable, run `mv "$HOME/.local/bin/busygo.previous" "$HOME/.local/bin/busygo"`.
 With `install.sh`, rerun the same command to upgrade; to roll back, install an
-earlier release with `BUSYGO_VERSION=v2.0.0` or restore a saved copy first.
+earlier release by setting `version` to its tag in the
+[pinned installation example](#install-with-the-script).
 To update the container image separately, run `busygo update`.
 
 ## Shell completion
@@ -149,7 +152,7 @@ repositories, OpenCode V2 and the stable Rust toolchain where applicable.
 Pinned versions such as LazyGit and Neovim change only when their pins change
 in the repository. Existing Rust toolchain volumes can retain older versions.
 For reproducible Docker deployments, pin an image digest. Weekly refreshes
-leave release tags such as `v2.0.0`, `rust-v2.0.0` and `notes-v2.0.0` intact.
+leave release tags such as `v2.3.1`, `rust-v2.3.1` and `notes-v2.3.1` intact.
 
 ## Coming from v1?
 
@@ -163,15 +166,20 @@ modifying containers.
 
 ## Preview builds
 
+CLI archives come from CI runs. Only a manual **Busyport CI** run on
+`dev/jfi` with the preview option enabled can publish the `preview-ide`,
+`preview-notes` and `preview-rust` image tags. Check the run summary for
+the published revision before pairing an image with a CLI build.
+
 ### Install the preview CLI
 
 1. Sign in to GitHub and open a successful [Busyport CI run](https://github.com/busymoood/Busyport/actions/workflows/ci.yml) for your branch (e.g. `dev/jfi`).
 2. Under **Artifacts**, save `SHA256SUMS` and [your platform's archive](#manual-installation) to `~/Downloads`. Keep the `.tar.gz` intact. Artifacts expire after 30 days.
-3. On the host, set the branch to match the run, then verify and install the archive:
+3. On the host, use the commit SHA of the trusted run to fetch the matching installer:
 
 ```sh
-branch=dev/jfi
-curl -fsSL "https://raw.githubusercontent.com/busymoood/Busyport/$branch/install.sh" \
+revision=REPLACE_WITH_RUN_COMMIT_SHA
+curl -fsSL "https://raw.githubusercontent.com/busymoood/Busyport/$revision/install.sh" \
   | BUSYGO_RELEASE_BASE="file://$HOME/Downloads" sh
 ```
 
@@ -206,7 +214,16 @@ busygo note update
 busygo note switch notes
 ```
 
-To pin a published release, use `busygo note switch notes-v2.0.0`.
+To pin a published release, use `busygo note switch notes-v2.3.1`.
+
+### Try the preview Rust image
+
+`busygo rust` uses the `rust` tag and has no `switch` command. To try the
+preview, use `ghcr.io/busymoood/docker-ide:preview-rust` as the `image` in
+a trusted [Dev Container](devcontainers.md) and rebuild it. To return to the
+regular image, restore `:rust` and rebuild. Save work first: rebuilding
+discards files outside mounts, and [Rust caches and toolchains](security.md)
+are shared with BusyGo.
 
 ### Return the IDE and CLI to stable
 

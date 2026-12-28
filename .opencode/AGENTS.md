@@ -32,14 +32,14 @@ Docker CLI (Compose/Buildx; no daemon — Docker-outside-of-Docker).
 
 | Path | Role |
 | --- | --- |
-| `cli/` | Rust `busygo` executable, `Cargo.lock`, contract tests in `tests/` |
+| `cli/` | Rust `busygo` executable, `Cargo.lock` and integration tests in `cli/tests/regression.rs` |
 | `install.sh` | Hosted release installer, attached to stable releases |
 | `docker/Dockerfile.*`, `docker/docker-bake.hcl` | IDE and Notes extend `common`; Rust extends IDE |
 | `docker/entrypoints/` | Image entrypoints (`onstart.sh`, `notes-entrypoint.sh`) |
 | `docker/tools/` | Build helper (`apt-install.sh`) and SSH relay (`devbox-agent-relay`) |
 | `configs/` | `neovim/`, `neovim-notes/`, `lazygit/`, `zsh/` configs baked into images |
 | `ai/` | `aichat/` config and roles; `actions/` AI action runner and tests |
-| `tests/busygo/` | Python contract tests and isolated Docker integration checks |
+| `tests/busygo/` | Python contract suites, simulated uninstall test and isolated Docker integration checks |
 | `tests/docker/` | Lua image checks mounted during builds |
 | `docs/` | User guides, architecture and migration notes |
 | `site/` | Static landing page deployed to GitHub Pages |
@@ -109,15 +109,17 @@ and `/var/run/docker.sock`), `SSH_AUTH_SOCK=/tmp/ssh-agent.sock` and
 
 - Local checks are documented in `CONTRIBUTING.md`: `cargo fmt --check`,
   Clippy, `cargo test --locked` for both `cli/` and `ai/actions/`, and ShellCheck.
-  `cargo test` runs simulated-Docker contract suites; it does not touch real
-  Docker resources.
+  For BusyGo, `cargo test` calls `test_contract.py`, `test_workspaces.py`
+  (Python 3) and `test-busygo-uninstall.sh` (Bash) in `tests/busygo/`.
+  These suites use a fake Docker client and never touch real Docker resources.
 - `tests/busygo/ide.sh` and the note/rust integration scripts are only for
   disposable Linux Docker runners (CI builds the images there). Never run them
   against a personal Docker environment.
 - Weekly refreshes (Monday 03:17 UTC) update only floating image tags after
   tests on both architectures. Manual refreshes default to testing untagged
   GHCR candidates. Release and refresh runs share a concurrency group.
-  Manual previews publish only `preview-ide`, `preview-notes` and `preview-rust`.
+  Only a manual CI run on `dev/jfi` with the preview option enabled publishes
+  `preview-ide`, `preview-notes` and `preview-rust`.
 - CI runs on changes to `feat/busygo-rust` and `main`, pull requests and
   manual dispatch; it uploads 30-day binary artifacts and checks Linux
   AMD64/ARM64 images. `release.yml` runs only on stable `v*` tags whose

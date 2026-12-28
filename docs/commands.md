@@ -9,6 +9,8 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 | `busygo rust` or `busygo note` | Start the profile and open Zsh |
 | `busygo shell` | Connect to a running container |
 | `busygo shell git status` | Run a command inside the container |
+| `busygo list` or `busygo ls` | [List running workspaces](#find-and-open-workspaces) |
+| `busygo attach TARGET` | Open a shell in a running workspace |
 | `busygo status` | Show the image and status |
 | `busygo status --json` | Print the same state as a machine-readable object |
 | `busygo status --all` | Show IDE, Rust and Notes in that order (`--all --json` for one object) |
@@ -32,6 +34,30 @@ the IDE. For example, `busygo rust status` checks just the Rust container.
 
 Save your work before `update`, `recreate` or `switch`. Changes outside
 mounts are lost on replacement. [Upgrade the executable separately](installation.md#install-or-upgrade).
+
+## Find and open workspaces
+
+Run these commands on the host without a `rust` or `note` prefix:
+
+```sh
+busygo list                        # Running Busyport profiles and Dev Containers
+busygo ls -a --type devcontainer   # Include stopped Dev Containers
+busygo list --type busyport --json
+busygo attach .                    # Current project, even from a subdirectory
+busygo attach backend -u node -s bash -w /app
+```
+
+`list` accepts `-a` / `--all` for all states and `--type busyport` or
+`--type devcontainer` to filter by kind. Choose one output format: the
+default table, `--names`, `-q` / `--quiet` for full container IDs, or
+`--json` for a [JSON array of workspaces](architecture.md#workspace-discovery).
+
+`attach` accepts a project name, container name, ID prefix (at least four
+characters) or host path. Override the user with `-u` / `--user`, the shell
+with `-s` / `--shell` and the absolute path inside the container with
+`-w` / `--workdir`. It opens a shell in an existing running workspace
+without installing tools or starting stopped containers.
+See [how BusyGo selects a workspace and shell](devcontainers.md#reconnect-with-busygo).
 
 ## Machine-readable status
 

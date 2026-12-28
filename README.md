@@ -4,14 +4,14 @@
   <p>A Docker workspace with Neovim, tmux, Zsh, Lazygit, OpenCode and Codex CLI.</p>
 </div>
 
-I made it because I didn't find any suitable solution for myself. But you can check [COMPARISON.md](docs/COMPARISON.md) to see what else exists.
-
-You can check the [ROADMAP.md](docs/ROADMAP.md) to see what's planned for busyport in the future.
+I built Busyport to take my terminal setup from one project to the next.
+See how it [compares with other tools](docs/COMPARISON.md) and
+[what’s planned](docs/ROADMAP.md).
 
 ## Install
 
 Start Docker on **macOS (Apple Silicon)** or **Linux (AMD64 or ARM64)**,
-including 64-bit Raspberry Pi OS and WSL 2. BusyGo is the command you run on
+including 64-bit Raspberry Pi OS. WSL 2 validation is pending. BusyGo is the command you run on
 the host. You don't need Rust.
 
 Install the latest release:
@@ -99,8 +99,9 @@ Edits there change the files on your computer. Type `exit` to leave the shell.
 | Command | Action |
 | --- | --- |
 | `busygo status` | Check the IDE |
-| `busygo list` | Discover running Busyport and [Dev Container workspaces](docs/architecture.md#workspace-discovery) |
-| `busygo attach NAME` | Open a shell in a running [workspace](docs/devcontainers.md#reconnect-with-busygo) (`.` for the current project) |
+| `busygo list` | Discover running [Busyport and Dev Container workspaces](docs/commands.md#find-and-open-workspaces) |
+| `busygo attach TARGET` | Open a shell in a running [workspace](docs/devcontainers.md#reconnect-with-busygo) (`.` for the current project) |
+| `busygo doctor --all` | [Check Docker, paths and permissions](docs/commands.md#diagnostics) for all profiles |
 | `busygo stop` | Stop it without deleting it |
 | `busygo update` | Update the container image |
 | `busygo config` | Show paths |

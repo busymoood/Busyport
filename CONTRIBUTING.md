@@ -37,8 +37,10 @@ make dev-update   # Rebuild without cache and recreate the container
 paths. It keeps the base image pinned in `.devcontainer/Dockerfile`.
 Run `make dev` to reconnect.
 
-Alternatively, use a Linux/macOS environment with Rust 1.89 or newer,
-Python 3 and Docker when testing images.
+Alternatively, use Linux or macOS with Rust 1.89 or newer. Local checks
+use Git, Bash, Python 3 for the BusyGo contract tests and ShellCheck for
+shell scripts. The Linux signing test also uses OpenSSH. Docker is required
+for building and testing images.
 
 BusyGo lives in `cli/` and the independent `busyport-ai` executable lives in
 `ai/actions/`. Each has its own `Cargo.lock`; commit dependency updates with
@@ -74,12 +76,12 @@ To read the API documentation for the internal CLI modules in a browser:
 cargo doc --no-deps --document-private-items --manifest-path cli/Cargo.toml --open
 ```
 
-`cargo test` runs the Rust unit tests and the integration tests in
-`cli/tests/regression.rs`. Those call `tests/busygo/test_contract.py` and
-`tests/busygo/test-busygo-uninstall.sh` with the compiled binary and a fake
-Docker executable. They never invoke a real Docker daemon. ShellCheck and
-Python are the only extra tools needed for those checks; CI also runs
-`cargo audit` and checks the minimum supported Rust version (1.89.0).
+For BusyGo, `cargo test` runs unit tests and `cli/tests/regression.rs`.
+The integration tests run `test_contract.py`, `test_workspaces.py` and
+`test-busygo-uninstall.sh` from `tests/busygo/` with the compiled binary
+and a fake Docker executable. They never invoke a real Docker daemon.
+CI also runs `cargo audit` for both packages and checks BusyGo with the
+minimum supported Rust version (1.89.0).
 
 The CI packaging job also runs `install.sh` against the packaged archive using
 `BUSYGO_RELEASE_BASE=file://...` and a temporary `BUSYGO_INSTALL_DIR`, then
@@ -90,12 +92,14 @@ To probe a built binary directly with the contract suite, run
 `cargo build --locked --manifest-path cli/Cargo.toml` first, then:
 
 ```sh
+export BUSYGO_BIN="$PWD/cli/target/debug/busygo"
 python3 -B tests/busygo/test_contract.py
 python3 -B tests/busygo/test_contract.py Contract.test_init_edit_and_show_without_docker
+python3 -B tests/busygo/test_workspaces.py
 ```
 
-`BUSYGO_BIN` can point at another built executable; Release builds default to
-`cli/target/release/busygo` when built in release mode.
+`test_workspaces.py` requires `BUSYGO_BIN` when run directly. For a release
+build, set it to `$PWD/cli/target/release/busygo`.
 
 ## Image tests
 
@@ -123,17 +127,18 @@ See [Docker builds](docs/migration.md#docker-builds) for individual profiles.
 
 ## Workflows and releases
 
-- `.github/workflows/ci.yml`: checks on the development branch and `main`,
-  package/checksum artifacts, and the disposable image tests. Artifacts last
-  30 days.
+- `.github/workflows/ci.yml`: runs on pushes to `main` and `feat/busygo-rust`,
+  pull requests and manual dispatch. CLI archives and checksums are retained
+  for 30 days. Pull requests from forks skip the Docker integration job.
 - `.github/workflows/refresh-images.yml`: rebuilds from `main` on Mondays
   at 03:17 UTC. The schedule updates only `latest`, `main`, `notes`,
   `notes-main`, `rust` and `rust-main`. It creates no Git tag or GitHub release.
   For a manual check, select **Actions → Refresh Docker images → Run workflow**
   on `main`. Leave **Update floating GHCR tags after validation** unchecked to
   upload untagged candidates and test them without moving public tags.
-- Maintainers can manually publish preview images through GitHub Actions to
-  test changes before a release. Previews update only `preview-ide`,
+- To publish preview images, maintainers select **Actions → Busyport CI →
+  Run workflow**, choose `dev/jfi` and enable the preview option.
+  Other branches run checks only. Previews update only `preview-ide`,
   `preview-notes` and `preview-rust`, leaving production tags unchanged.
 - `.github/workflows/docker-images.yml`: serializes release and refresh runs.
   Previews use a separate concurrency group.
@@ -157,7 +162,7 @@ See [Docker builds](docs/migration.md#docker-builds) for individual profiles.
 
 Before publishing, open the draft in **GitHub → Releases** and manually copy
 the matching version's section from `CHANGELOG.md` into the release notes
-(for example, `## [2.0.0]` for tag `v2.0.0`). Review the notes and all five
+(`## [X.Y.Z]` for tag `vX.Y.Z`). Review the notes and all five
 assets, then click **Publish release**. Until publication, `releases/latest/download`
 continues to serve the previous release, even though Docker images have updated.
 

@@ -50,6 +50,9 @@ BusyGo serializes changes with `~/.config/devbox/busygo.lock`. On replacement
 it validates settings, stops and renames the old container, and starts the
 new one before removing the backup. If creation or startup fails it attempts
 to restore the old name and running state. This cannot undo writes to mounts.
+Once `docker start` succeeds, BusyGo removes the backup even if the new
+container exits moments later. A [readiness check](ROADMAP.md#1-harden-upgrades-and-diagnostics)
+is planned.
 
 See [contributing](../CONTRIBUTING.md) for build commands and
 [migration notes](migration.md) for compatibility details.
