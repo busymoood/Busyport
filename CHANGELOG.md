@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.1] - 2026-12-28
+
+### Changed
+- Reimplemented the `busyport-ai` CLI in Rust under `ai/actions`, with its own Cargo manifest and lockfile. (657912e)
+- Updated the IDE image build to build `busyport-ai` and link it beside `actions.json`. (657912e)
+- Updated CI configuration, documentation, contribution guides, and ignore files for the Rust port. (657912e)
+
+### Added
+- Added Rust integration tests and a Rust `AIChat` fixture for the ported CLI. (657912e)
+- Added porting notes for the Python-to-Rust migration. (657912e)
+
 ## [2.3.0] - 2026-12-27
 
 ### Added
